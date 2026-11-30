@@ -1,12 +1,6 @@
 /**
- * Significado de los subcódigos que Meta devuelve en `status` cuando el
- * contenedor termina en `ERROR` (documentación del IG Container y de los
- * códigos de error de Instagram, consultada el 23-nov-2026).
- *
- * Solo están los que la documentación publica. Meta no da subcódigos propios
- * para duración, edit list, códec, tamaño o audio: esos problemas llegan como
- * formato no admitido (2207026), así que aquí no se inventa una causa por cada
- * uno. Un subcódigo que no esté en el mapa se muestra tal cual.
+ * Solo los subcódigos que publica Meta: duración, códec, tamaño o audio llegan
+ * como formato no admitido (2207026), así que no se inventa una causa por cada uno.
  */
 const CONTAINER_ERROR_MEANINGS: Readonly<Record<number, string>> = {
   2207001: 'Instagram server error; retry',
@@ -19,17 +13,13 @@ const CONTAINER_ERROR_MEANINGS: Readonly<Record<number, string>> = {
   2207057: 'thumb_offset is outside the video duration',
 };
 
-/** El subcódigo del contenedor, si Meta lo dio como número (o como texto numérico). */
 export function containerFailureSubcode(status: unknown): number | undefined {
   if (typeof status === 'number') return Number.isInteger(status) ? status : undefined;
   if (typeof status === 'string' && /^\d+$/.test(status.trim())) return Number(status.trim());
   return undefined;
 }
 
-/**
- * Detalle legible del fallo: «subcode 2207026: …» si Meta lo dio, el valor tal
- * cual si no es un número, y «Meta no dio detalle» cuando no hay `status`.
- */
+/** «subcode 2207026: …» si Meta lo dio, el valor tal cual si no es número, «Meta no dio detalle» si no hay `status`. */
 export function containerFailureDetail(status: unknown): string {
   const subcode = containerFailureSubcode(status);
   if (subcode !== undefined) {

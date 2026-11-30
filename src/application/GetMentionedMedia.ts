@@ -1,7 +1,6 @@
 import type { AccountResolverPort, InstagramGatewayPort } from '../domain/ports.js';
 import { invalidRequestError } from '../domain/PublicationError.js';
 
-/** Pieza en la que mencionan a la cuenta en el caption (`mentioned_media`). Solo lectura. */
 export class GetMentionedMedia {
   constructor(private readonly gateway: InstagramGatewayPort, private readonly resolver: AccountResolverPort) {}
   async execute(projectPath: string, mediaId: string, envFile?: string) {

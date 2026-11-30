@@ -1,12 +1,8 @@
 import { invalidRequestError } from './PublicationError.js';
 
-/**
- * Un like va a una pieza o a un comentario, nunca a los dos a la vez: Meta
- * rechaza la llamada con ambos y no dice cuál gana.
- */
+/** Meta rechaza la llamada con pieza y comentario a la vez, y no dice cuál gana. */
 export type LikeTarget = { mediaId: string } | { commentId: string };
 
-/** Resultado de dar o quitar un like (`POST`/`DELETE /{ig-user-id}/likes`). */
 export interface LikeResult {
   target: 'media' | 'comment';
   id: string;
@@ -14,7 +10,6 @@ export interface LikeResult {
   success: boolean;
 }
 
-/** Valida que llegue exactamente un destino y devuelve el que se usará. */
 export function likeTarget(mediaId?: string, commentId?: string): LikeTarget {
   const media = mediaId?.trim() ?? '';
   const comment = commentId?.trim() ?? '';

@@ -6,10 +6,9 @@ import { fail, ok } from "./outcome.js";
 
 const DEFAULT_LIMIT = 25;
 const MAX_MEDIA_LIMIT = 50;
-/** Meta limita las búsquedas de hashtags a 30 únicos cada 7 días por cuenta. */
+/** 30 únicos cada 7 días por cuenta. */
 const MAX_SLOTS = 30;
 
-/** Id de un hashtag por su nombre (`hashtag_search`). */
 export async function searchHashtag(
   deps: UseCaseDeps,
   params: Record<string, unknown>,
@@ -24,7 +23,6 @@ export async function searchHashtag(
   );
 }
 
-/** Nombre y id de un hashtag (`hashtag`). */
 export async function getHashtag(
   deps: UseCaseDeps,
   params: Record<string, unknown>,
@@ -39,7 +37,6 @@ export async function getHashtag(
   );
 }
 
-/** Piezas públicas de un hashtag: las más populares o las de las últimas 24 h. */
 export async function listHashtagMedia(
   deps: UseCaseDeps,
   params: Record<string, unknown>,
@@ -81,7 +78,6 @@ export async function listHashtagMedia(
   );
 }
 
-/** Hashtags que ocupan plaza del límite de 30 en la ventana de 7 días. */
 export async function listRecentlySearchedHashtags(
   deps: UseCaseDeps,
   params: Record<string, unknown>,

@@ -7,7 +7,6 @@ import { ok } from "./outcome.js";
 const DEFAULT_LIMIT = 25;
 const MAX_LIMIT = 100;
 
-/** Piezas de otras cuentas en las que han etiquetado a esta (`tags`). */
 export async function listTags(
   deps: UseCaseDeps,
   params: Record<string, unknown>,

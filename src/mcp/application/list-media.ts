@@ -7,7 +7,6 @@ import { ok } from "./outcome.js";
 const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 100;
 
-/** Últimas piezas de la cuenta con su permalink canónico. */
 export async function listMedia(
   deps: UseCaseDeps,
   params: Record<string, unknown>,

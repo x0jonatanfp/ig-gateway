@@ -4,7 +4,6 @@ import type { UseCaseDeps } from "./context.js";
 import { formatSeconds, num, shorten, str } from "./fields.js";
 import { fail, ok } from "./outcome.js";
 
-/** Metadatos de un audio concreto por su id (GET /v1/audio/:id). */
 export async function audioAsset(
   deps: UseCaseDeps,
   params: Record<string, unknown>,
@@ -33,11 +32,6 @@ const AUDIO_TYPES = ["music", "original_sound"] as const;
 const DEFAULT_LIMIT = 25;
 const MAX_LIMIT = 50;
 
-/**
- * Busca audio de la biblioteca de Instagram (música de Meta o sonidos originales
- * de reels). Solo lectura: devuelve los ids que luego se adjuntan al crear el
- * contenedor del reel con `audio_id`.
- */
 export async function searchAudio(
   deps: UseCaseDeps,
   params: Record<string, unknown>,

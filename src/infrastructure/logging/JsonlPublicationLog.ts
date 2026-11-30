@@ -4,10 +4,7 @@ import type { Publication } from '../../domain/Publication.js';
 import type { PublicationLogPort } from '../../domain/ports.js';
 
 export class JsonlPublicationLog implements PublicationLogPort {
-  /**
-   * El registro vive con el servicio, no en el directorio desde el que se llame:
-   * si no, un dry-run desde otro repo dejaría allí un publications.jsonl suelto.
-   */
+  /** El registro vive con el servicio: un dry-run desde otro repo no deja un publications.jsonl suelto. */
   constructor(private readonly path = process.env.IG_PUBLICATION_LOG ?? './data/logs/publications.jsonl') {}
   async find(id: string): Promise<Publication | undefined> {
     const entries = await this.read();

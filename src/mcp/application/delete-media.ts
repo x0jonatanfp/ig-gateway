@@ -4,10 +4,7 @@ import type { UseCaseDeps } from "./context.js";
 import { str } from "./fields.js";
 import { fail, ok } from "./outcome.js";
 
-/**
- * Borra una pieza publicada. Irreversible: sin `confirm: true` no se llama al
- * gateway. Antes conviene enseñar la pieza (permalink de `media`) y esperar el sí.
- */
+/** Irreversible: sin `confirm: true` no se llama al gateway; conviene enseñar antes el permalink. */
 export async function deleteMedia(
   deps: UseCaseDeps,
   params: Record<string, unknown>,

@@ -11,7 +11,6 @@ const account: Account = { id: 'account-1', username: 'example_account', accessT
 type Level = 'debug' | 'info' | 'warn' | 'error';
 type LogCall = [string, Record<string, unknown>];
 
-/** Espía los cuatro niveles para leer lo que llega al logger real. */
 function capture() {
   const spies = {
     debug: vi.spyOn(logger, 'debug').mockImplementation(() => logger),

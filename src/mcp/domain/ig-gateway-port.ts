@@ -1,8 +1,6 @@
 import type { PublicationType, UserTag } from "./media-rules.js";
 
-// Contrato REAL de la API HTTP de ig-gateway (leído en src/http/app.ts y en
-// src/infrastructure/graph/GraphClient.ts). El MCP no habla con Meta: solo
-// conoce estas formas.
+// El MCP no habla con Meta: estas son las formas de la API HTTP de ig-gateway.
 
 export interface ToolOutcome {
   success: boolean;
@@ -101,10 +99,7 @@ export interface InsightRecord {
   };
 }
 
-/**
- * Consulta de insights: sin nada, el gateway devuelve las métricas de siempre.
- * `metrics` va como lista separada por comas.
- */
+/** `metrics` va como lista separada por comas; sin nada, las de siempre. */
 export interface InsightsQueryInput {
   metrics?: string;
   period?: string;
@@ -113,7 +108,6 @@ export interface InsightsQueryInput {
   timeframe?: string;
 }
 
-/** Media de seguidores en línea por hora, en la zona pedida (GET /v1/account/active-hours). */
 export interface ActiveHoursRecord {
   timeZone: string;
   days: number;
@@ -121,7 +115,7 @@ export interface ActiveHoursRecord {
   peak: readonly { hour: number; average: number }[];
 }
 
-/** Pieza por su id (GET /v1/media/:id), con el tipo de producto que decide sus insights. */
+/** `mediaProductType` decide qué métricas acepta la pieza. */
 export interface MediaDetailRecord {
   id: string;
   mediaType?: string;
@@ -141,7 +135,6 @@ export interface MediaDetailRecord {
   isCommentEnabled?: boolean;
 }
 
-/** Hijo de un carrusel (GET /v1/media/:id/children). */
 export interface MediaChildRecord {
   id: string;
   mediaType?: string;
@@ -149,7 +142,6 @@ export interface MediaChildRecord {
   thumbnailUrl?: string;
 }
 
-/** Directo en emisión (GET /v1/live-media). */
 export interface LiveMediaRecord {
   id: string;
   mediaType?: string;
@@ -159,7 +151,6 @@ export interface LiveMediaRecord {
   username?: string;
 }
 
-/** Invitación de colaboración pendiente (GET /v1/collaboration/invites). */
 export interface CollaborationInviteRecord {
   mediaId: string;
   mediaOwnerUsername?: string;
@@ -167,7 +158,6 @@ export interface CollaborationInviteRecord {
   mediaUrl?: string;
 }
 
-/** Pieza en la que la cuenta es colaboradora (GET /v1/collaboration/media). */
 export interface CollaborativeMediaRecord {
   id: string;
   permalink?: string;
@@ -182,7 +172,6 @@ export interface CollaborativeMediaRecord {
   commentsCount?: number;
 }
 
-/** Colaborador de una pieza (GET /v1/media/:id/collaborators). */
 export interface CollaboratorRecord {
   id: string;
   username?: string;
@@ -190,14 +179,12 @@ export interface CollaboratorRecord {
   inviteStatus?: string;
 }
 
-/** Respuesta de aceptar o rechazar una invitación. */
 export interface CollaborationAnswerRecord {
   mediaId: string;
   accepted: boolean;
   success: boolean;
 }
 
-/** Resultado de dar o quitar un like. */
 export interface LikeRecord {
   target: "media" | "comment";
   id: string;
@@ -205,7 +192,6 @@ export interface LikeRecord {
   success: boolean;
 }
 
-/** Pieza de la biblioteca de audio de Instagram (GET /v1/audio). */
 export interface AudioTrackRecord {
   audioId: string;
   title?: string;
@@ -227,7 +213,7 @@ export interface CommentRecord {
   hidden?: boolean;
 }
 
-/** Historia activa de la cuenta (GET /v1/stories): Meta solo las da 24 h. */
+/** Solo las últimas 24 h. */
 export interface StoryRecord {
   id: string;
   mediaType?: string;
@@ -239,18 +225,15 @@ export interface StoryRecord {
   thumbnailUrl?: string;
 }
 
-/** Pieza de otra cuenta en la que han etiquetado a esta (GET /v1/tags). */
 export interface TaggedMediaRecord {
   id: string;
   permalink: string;
   caption?: string;
   mediaType?: string;
   timestamp?: string;
-  /** Cuenta que publicó la pieza. */
   username?: string;
 }
 
-/** Pieza en la que mencionan a la cuenta (GET /v1/mentions/media/:id). */
 export interface MentionedMediaRecord {
   id: string;
   caption: string;
@@ -263,7 +246,6 @@ export interface MentionedMediaRecord {
   commentsCount?: number;
 }
 
-/** Comentario en el que mencionan a la cuenta (GET /v1/mentions/comment/:id). */
 export interface MentionedCommentRecord {
   id: string;
   text: string;
@@ -272,13 +254,12 @@ export interface MentionedCommentRecord {
   mediaId?: string;
 }
 
-/** Hashtag por id; el nombre solo lo da `hashtag`. */
+/** El nombre solo lo da `hashtag`. */
 export interface HashtagRecord {
   id: string;
   name?: string;
 }
 
-/** Pieza pública de un hashtag (GET /v1/hashtags/:id/media). */
 export interface HashtagMediaRecord {
   id: string;
   caption?: string;
@@ -290,7 +271,6 @@ export interface HashtagMediaRecord {
   commentsCount?: number;
 }
 
-/** Resultado de borrar una pieza: irreversible. */
 export interface DeletedMediaRecord {
   id: string;
   deleted: boolean;
@@ -324,7 +304,6 @@ export interface IgGatewayPort {
     searchQuery?: string,
     limit?: number,
   ): Promise<readonly AudioTrackRecord[]>;
-  /** Con `mediaId`, la pieza; sin él, la cuenta. `query` añade métricas, periodo y desglose. */
   getInsights(
     project: string,
     mediaId?: string,
@@ -339,13 +318,11 @@ export interface IgGatewayPort {
     project: string,
     limit?: number,
   ): Promise<readonly LiveMediaRecord[]>;
-  /** Metadatos de un audio de la biblioteca por su id. */
   getAudioAsset(project: string, audioId: string): Promise<AudioTrackRecord>;
   listCollaborationInvites(
     project: string,
     limit?: number,
   ): Promise<readonly CollaborationInviteRecord[]>;
-  /** Acepta (`true`) o rechaza (`false`) una invitación. */
   respondToCollaborationInvite(
     project: string,
     mediaId: string,
@@ -359,7 +336,6 @@ export interface IgGatewayPort {
     project: string,
     mediaId: string,
   ): Promise<readonly CollaboratorRecord[]>;
-  /** Like (`liked: true`) o quitar el like, a una pieza o a un comentario. */
   setLike(
     project: string,
     target: { mediaId?: string; commentId?: string },
@@ -384,7 +360,6 @@ export interface IgGatewayPort {
   hideComment(project: string, commentId: string): Promise<CommentRecord>;
   unhideComment(project: string, commentId: string): Promise<CommentRecord>;
   deleteComment(project: string, commentId: string): Promise<CommentRecord>;
-  /** Abre o cierra los comentarios de una pieza (`comment_enabled`). */
   setComments(
     project: string,
     mediaId: string,
@@ -413,7 +388,6 @@ export interface IgGatewayPort {
     project: string,
     commentId: string,
   ): Promise<MentionedCommentRecord>;
-  /** Comenta una mención; con `commentId`, dentro de ese comentario. */
   replyToMention(
     project: string,
     mediaId: string,
@@ -435,10 +409,7 @@ export interface IgGatewayPort {
   publish(input: PublishRequestInput): Promise<PublicationRecord>;
 }
 
-/**
- * Lo mínimo que el dominio necesita saber del disco para no mandar rutas que
- * no existen. El adaptador de infrastructure/ hace el stat real.
- */
+/** Lo mínimo del disco que necesita el dominio; el stat real lo hace infrastructure/. */
 export interface MediaFileChecker {
   kind(path: string): Promise<"file" | "missing">;
 }

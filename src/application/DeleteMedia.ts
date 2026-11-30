@@ -1,10 +1,7 @@
 import type { AccountResolverPort, InstagramGatewayPort, PublicationLogPort } from '../domain/ports.js';
 import { invalidRequestError } from '../domain/PublicationError.js';
 
-/**
- * Borra una pieza publicada. No hay vuelta atrás: se valida la entrada antes
- * de resolver la cuenta y cada borrado queda como evento propio en el registro.
- */
+/** Irreversible: se valida la entrada antes de resolver la cuenta y cada borrado queda como evento propio. */
 export class DeleteMedia {
   constructor(
     private readonly gateway: InstagramGatewayPort,

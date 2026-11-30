@@ -2,7 +2,7 @@ import { MAX_HASHTAG_MEDIA_LIMIT, type HashtagFeed } from '../domain/Hashtags.js
 import { invalidRequestError } from '../domain/PublicationError.js';
 import type { AccountResolverPort, InstagramGatewayPort } from '../domain/ports.js';
 
-/** Piezas públicas de un hashtag: las más populares (`top`) o las de las últimas 24 h (`recent`). */
+/** `recent` son las últimas 24 h. */
 export class ListHashtagMedia {
   constructor(private readonly gateway: InstagramGatewayPort, private readonly resolver: AccountResolverPort) {}
   async execute(projectPath: string, hashtagId: string, feed: HashtagFeed, envFile?: string, limit?: number) {

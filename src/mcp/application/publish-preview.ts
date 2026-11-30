@@ -4,11 +4,7 @@ import type { UseCaseDeps } from "./context.js";
 import { resolveDraft } from "./draft.js";
 import { fail, ok } from "./outcome.js";
 
-/**
- * Escritura en seco: pide al gateway `dryRun: true` (no crea contenedores ni
- * publica) y guarda la huella para que `publish` pueda exigir este mismo
- * contenido. Devuelve el id de la prueba y un resumen de lo que se publicaría.
- */
+/** Pide `dryRun: true` y guarda la huella para que `publish` exija este mismo contenido. */
 export async function publishPreview(
   deps: UseCaseDeps,
   params: Record<string, unknown>,

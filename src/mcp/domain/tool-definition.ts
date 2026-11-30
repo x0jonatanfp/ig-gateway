@@ -1,17 +1,12 @@
 import { VALID_ACTIONS } from "./actions.js";
 import { PUBLICATION_TYPES } from "./media-rules.js";
 
-// Definición de la tool `instagram` (una sola tool con `action` + `params`).
-// La descripción lleva una línea por acción; el detalle de
-// cada parámetro vive en las descripciones anidadas de `params.properties`,
-// que no se recortan. Los parámetros válidos por acción se fijan en
-// actions.ts y un test comprueba que esquema y tabla nombran los mismos.
+// Una línea por acción; los parámetros válidos viven en actions.ts y un test comprueba que coinciden.
 
 export const INSTAGRAM_TOOL_NAME = "instagram";
 
 export const INSTAGRAM_TOOL_ANNOTATIONS = {
-  // MCP anota por tool y aquí conviven lecturas y escrituras: se publica el
-  // peor caso para que el cliente aplique su guardia de escrituras.
+  // Conviven lecturas y escrituras: se publica el peor caso para la guardia de escrituras del cliente.
   readOnlyHint: false,
 } as const;
 

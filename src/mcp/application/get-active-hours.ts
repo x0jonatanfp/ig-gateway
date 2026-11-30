@@ -7,7 +7,6 @@ import { ok } from "./outcome.js";
 const pad = (hour: number) => `${String(hour).padStart(2, "0")}:00`;
 const decimal = (value: number) => String(value).replace(".", ",");
 
-/** Horas con más seguidores en línea, leídas por la ruta GET /v1/account/active-hours. */
 export async function getActiveHours(
   deps: UseCaseDeps,
   params: Record<string, unknown>,

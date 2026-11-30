@@ -9,7 +9,6 @@ import type { Account } from '../src/domain/Account.js';
 
 const account: Account = { id: '17841400000000000', username: 'test', accessToken: 'token', tokenFingerprint: 'hash', capabilities: new Set(['insights']) };
 
-/** Un día con el mismo recuento en todas las horas salvo las indicadas. */
 function day(endTime: string, overrides: Record<number, number> = {}, base = 10): OnlineFollowersDay {
   const counts: Record<string, number> = {};
   for (let hour = 0; hour < 24; hour += 1) counts[String(hour)] = overrides[hour] ?? base;

@@ -50,7 +50,7 @@ const DEFAULT_TIMEOUT_MS = 60_000;
 const PUBLISH_TIMEOUT_MS = 420_000;
 
 export interface HttpIgGatewayOptions {
-  /** Inyectable para los tests: fake HTTP sin red. */
+  /** Inyectable para los tests. */
   fetchImpl?: typeof fetch;
 }
 
@@ -67,11 +67,7 @@ function retryableFromStatus(status: number): boolean {
   return status === 429 || status >= 500;
 }
 
-/**
- * Traduce el cuerpo de error del gateway (o el status si no trae `code`) a un
- * GatewayError. No se copia ninguna cabecera: el token no puede acabar en un
- * mensaje.
- */
+/** Traduce el cuerpo de error (o el status si no trae `code`); no se copia ninguna cabecera. */
 function gatewayErrorFrom(status: number, body: unknown): GatewayError {
   const record =
     body !== null && typeof body === "object"

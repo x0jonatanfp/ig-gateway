@@ -1,14 +1,9 @@
-// Única fuente de verdad de las acciones y sus parámetros de la tool
-// `instagram`. La validación de parámetros desconocidos (application/), el
-// esquema (tool-definition.ts) y los tests de coherencia usan esta tabla:
-// añadir un parámetro aquí obliga a añadirlo en el esquema y en su caso de uso.
+// Única fuente de verdad: añadir un parámetro aquí obliga a tocar el esquema y su caso de uso.
 
 export interface ActionParamSpec {
-  /** Parámetros que la acción exige. */
   required: readonly string[];
-  /** Parámetros que la acción acepta sin exigirlos. */
   optional: readonly string[];
-  /** true si la acción escribe o publica (incluye la escritura en seco). */
+  /** Incluye la escritura en seco. */
   writes: boolean;
 }
 
@@ -185,10 +180,8 @@ export const ACTION_PARAMS: Record<string, ActionParamSpec> = {
   },
 };
 
-/** Las acciones válidas, en el orden en que se documentan. */
 export const VALID_ACTIONS: readonly string[] = Object.keys(ACTION_PARAMS);
 
-/** Todos los parámetros que una acción acepta (obligatorios + opcionales). */
 export function actionParamList(action: string): string[] {
   const spec = ACTION_PARAMS[action];
   if (!spec) return [];

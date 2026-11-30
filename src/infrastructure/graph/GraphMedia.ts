@@ -2,14 +2,12 @@ import type { Account } from '../../domain/Account.js';
 import type { LiveMedia, MediaChild, MediaDetail } from '../../domain/MediaDetail.js';
 import type { GraphRequest, GraphResponse } from './GraphTransport.js';
 
-// Campos que Meta documenta para `GET /{ig-media-id}`. `total_*` solo existe en
-// el flujo con Facebook Login, que es el único que usa el gateway.
+// `total_*` solo existe en el flujo con Facebook Login, el único que usa el gateway.
 const MEDIA_FIELDS = 'id,caption,media_type,media_product_type,media_url,thumbnail_url,permalink,shortcode,timestamp,username,like_count,comments_count,total_like_count,total_comments_count,alt_text,is_comment_enabled';
 // En un hijo de carrusel Meta no da permalink, caption ni insights.
 const CHILD_FIELDS = 'id,media_type,media_url,thumbnail_url';
 const LIVE_FIELDS = 'id,media_type,media_product_type,permalink,timestamp,username';
 
-/** Pieza por su id, con el tipo de producto que decide sus métricas de insights. */
 export async function getMedia(request: GraphRequest, account: Account, mediaId: string): Promise<MediaDetail> {
   const response = await request<GraphResponse>(account, `/${mediaId}`, { fields: MEDIA_FIELDS });
   const id = response.id ?? mediaId;
@@ -33,10 +31,7 @@ export async function getMedia(request: GraphRequest, account: Account, mediaId:
   };
 }
 
-/**
- * Hijos de un carrusel (`GET /{ig-media-id}/children`). Un carrusel admite como
- * mucho 10 y Meta los devuelve en una sola página.
- */
+/** Un carrusel admite 10 como mucho y Meta los devuelve en una sola página. */
 export async function listMediaChildren(
   request: GraphRequest,
   account: Account,
@@ -55,10 +50,7 @@ export async function listMediaChildren(
   });
 }
 
-/**
- * Directos en emisión (`GET /{ig-user-id}/live_media`). Meta solo devuelve los
- * que están en directo ahora mismo; no hay histórico.
- */
+/** Solo los que emiten ahora: Meta no guarda histórico. */
 export async function listLiveMedia(
   request: GraphRequest,
   account: Account,

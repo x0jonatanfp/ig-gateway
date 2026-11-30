@@ -4,18 +4,14 @@ import { PublicationError } from '../../domain/PublicationError.js';
 import type { Comment, InstagramMediaItem } from '../../domain/ports.js';
 import type { GraphRequest, GraphResponse } from './GraphTransport.js';
 
-/** Meta devuelve 50 por página en `/tags`; el tope propio evita páginas sin fin. */
+/** Meta devuelve 50 por página; el tope propio evita páginas sin fin. */
 const TAGS_PAGE = 50;
 const TAGS_CAP = 100;
 const TAGS_FIELDS = 'id,permalink,caption,media_type,timestamp,username';
 const MENTIONED_MEDIA_FIELDS = 'caption,comments_count,id,like_count,media_type,media_url,timestamp,username';
 const MENTIONED_COMMENT_FIELDS = 'id,text,timestamp,like_count,media{id}';
 
-/**
- * Piezas de otras cuentas en las que han etiquetado a esta
- * (`GET /{ig-user-id}/tags`). Este borde no manda `paging.next`: solo trae el
- * cursor `after`, así que se pagina con él y se corta cuando no hay más.
- */
+/** Este borde no manda `paging.next`, solo el cursor `after`: paginar por `next` devolvería una página. */
 export async function listTags(request: GraphRequest, account: Account, limit = TAGS_PAGE): Promise<readonly InstagramMediaItem[]> {
   const cap = Math.min(limit, TAGS_CAP);
   const items: InstagramMediaItem[] = [];
@@ -43,7 +39,6 @@ export async function listTags(request: GraphRequest, account: Account, limit = 
   return items.slice(0, cap);
 }
 
-/** Pieza en la que mencionan a la cuenta en el caption (`mentioned_media`). */
 export async function getMentionedMedia(request: GraphRequest, account: Account, mediaId: string): Promise<MentionedMedia> {
   const response = await request<GraphResponse>(account, `/${account.id}`, { fields: `mentioned_media.media_id(${mediaId}){${MENTIONED_MEDIA_FIELDS}}` });
   const target = response.mentioned_media;
@@ -62,7 +57,6 @@ export async function getMentionedMedia(request: GraphRequest, account: Account,
   };
 }
 
-/** Comentario en el que mencionan a la cuenta (`mentioned_comment`). */
 export async function getMentionedComment(request: GraphRequest, account: Account, commentId: string): Promise<MentionedComment> {
   const response = await request<GraphResponse>(account, `/${account.id}`, { fields: `mentioned_comment.comment_id(${commentId}){${MENTIONED_COMMENT_FIELDS}}` });
   const target = response.mentioned_comment;
@@ -81,11 +75,7 @@ export async function getMentionedComment(request: GraphRequest, account: Accoun
   };
 }
 
-/**
- * Comenta una mención (`POST /{ig-user-id}/mentions`). Con `commentId` responde
- * dentro de un comentario; sin él, en la pieza. Meta no admite menciones en
- * historias ni comentar en piezas en las que solo te han etiquetado.
- */
+/** Meta no admite menciones en historias ni comentar piezas en las que solo te han etiquetado. */
 export async function replyToMention(request: GraphRequest, account: Account, mediaId: string, message: string, commentId?: string): Promise<Comment> {
   const params: Record<string, string> = { media_id: mediaId, message };
   if (commentId !== undefined) params.comment_id = commentId;

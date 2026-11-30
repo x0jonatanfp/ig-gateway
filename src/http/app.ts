@@ -18,8 +18,7 @@ export interface HttpDependencies {
 export function createApp(dependencies: HttpDependencies) {
   const app = express();
   app.use(express.json({ limit: '1mb' }));
-  // Una línea por petición al terminar: método, ruta (sin query), estado y
-  // milisegundos. /health se consulta en bucle y no aporta nada al log.
+  // Una línea por petición al terminar; /health se consulta en bucle y no se registra.
   app.use((request, response, next) => {
     response.locals.startedAt = process.hrtime.bigint();
     response.on('finish', () => {
@@ -148,8 +147,6 @@ export function createApp(dependencies: HttpDependencies) {
     pathString(request.params.id),
     queryString(request.query.envFile),
   )));
-  // Detalle de la pieza: va antes del resto de rutas `/v1/media/:id/*` por claridad,
-  // no porque se pisen (Express compara la ruta entera).
   app.get('/v1/media/:id', asyncRoute(async (request) => new GetMedia(dependencies.gateway, dependencies.resolver).execute(
     requiredProject(request),
     pathString(request.params.id),
@@ -171,7 +168,6 @@ export function createApp(dependencies: HttpDependencies) {
     queryString(request.query.envFile),
     insightsInput(request.query),
   )));
-  // Insights de la cuenta: sin `media_id` el caso de uso va al nodo de la cuenta.
   app.get('/v1/account/insights', asyncRoute(async (request) => new GetInsights(dependencies.gateway, dependencies.resolver).execute(
     requiredProject(request),
     undefined,
@@ -229,9 +225,7 @@ export function createApp(dependencies: HttpDependencies) {
   app.post('/v1/media/:id/comments', asyncRoute(async (request) => new ModerateComment(dependencies.gateway, dependencies.resolver).execute(requiredProject(request), pathString(request.params.id), request.body.action ?? 'reply', request.body.text)));
   app.use((error: unknown, request: Request, response: Response, _next: NextFunction) => {
     const publicationError = error instanceof PublicationError ? error : new PublicationError('Internal gateway error', { code: 'UNKNOWN', retryable: false, status: 500, cause: error });
-    // Todo error que sale por HTTP queda también en el log del servicio (journal), en una sola
-    // línea por petición: sin esto un fallo no reintentable solo se veía en quien llamaba.
-    // Solo método y ruta: ni query ni cuerpo ni cabeceras.
+    // Queda también en el journal, una línea por petición y solo con método y ruta.
     response.locals.gatewayError = publicationError;
     appLogger.error('request failed', {
       method: request.method,
@@ -267,7 +261,6 @@ function rateLimit(request: Request, response: Response, next: NextFunction, ent
 function asyncRoute(handler: (request: Request) => Promise<unknown>, successStatus = 200) { return (request: Request, response: Response, next: NextFunction) => { void handler(request).then((result) => response.status(successStatus).json(result)).catch(next); }; }
 function requiredProject(request: Request): string { const project = (request.body?.project ?? request.query.project) as unknown; if (typeof project !== 'string' || !project) throw new PublicationError('project is required', { code: 'INVALID_REQUEST', retryable: false, status: 400 }); return project; }
 function queryString(value: unknown): string | undefined { return typeof value === 'string' ? value : undefined; }
-/** Consulta de insights tal y como llega en la query: todo opcional, sin nada el contrato de siempre. */
 function insightsInput(source: Record<string, unknown>): { metrics?: string; period?: string; breakdown?: string; metricType?: 'time_series' | 'total_value'; timeframe?: string } {
   const metricType = queryString(source.metric_type);
   if (metricType !== undefined && metricType !== 'time_series' && metricType !== 'total_value') {
@@ -282,7 +275,6 @@ function insightsInput(source: Record<string, unknown>): { metrics?: string; per
   };
 }
 function pathString(value: string | string[] | undefined): string { return Array.isArray(value) ? value[0] ?? '' : value ?? ''; }
-/** Milisegundos desde que el middleware de medidas marcó la petición. */
 function elapsedMs(response: Response): number {
   const startedAt = response.locals.startedAt as bigint | undefined;
   return startedAt === undefined ? 0 : Number((process.hrtime.bigint() - startedAt) / 1_000_000n);

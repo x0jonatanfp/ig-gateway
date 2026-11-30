@@ -21,11 +21,7 @@ export type DraftResolution =
     }
   | { ok: false; outcome: ToolOutcome };
 
-/**
- * Convierte los params en un borrador validado y su hash. Es el paso común de
- * `publish_preview` y `publish`: si los dos lo usan, el hash no puede diferir
- * por cómo se leyeron los parámetros.
- */
+/** Paso común de `publish_preview` y `publish`: así el hash no difiere por cómo se leyeron los params. */
 export async function resolveDraft(
   deps: UseCaseDeps,
   params: Record<string, unknown>,

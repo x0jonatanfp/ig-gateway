@@ -1,10 +1,8 @@
 import { PublicationError } from '../domain/PublicationError.js';
 import type { AccountResolverPort, InstagramGatewayPort } from '../domain/ports.js';
 
-/** Los usernames de Instagram: letras, números, punto y guion bajo, hasta 30. */
 const USERNAME = /^[A-Za-z0-9._]{1,30}$/;
 
-/** Lee los datos públicos de otra cuenta profesional (solo lectura). */
 export class DiscoverAccount {
   constructor(private readonly gateway: InstagramGatewayPort, private readonly resolver: AccountResolverPort) {}
   async execute(projectPath: string, username: string, envFile?: string, limit?: number, accountName?: string) {

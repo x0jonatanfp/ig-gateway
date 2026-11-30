@@ -5,21 +5,13 @@ import { PublicationError } from '../../domain/PublicationError.js';
 import type { Account, AccountCapability } from '../../domain/Account.js';
 import type { AccountResolverPort } from '../../domain/ports.js';
 
-// Un solo flujo: Instagram API con Facebook Login (token de Página + ID de la
-// cuenta de Instagram vinculada). Ya no se aceptan las claves de Instagram Login.
+// Un solo flujo: token de Página + id de la cuenta vinculada; no se aceptan las claves de Instagram Login.
 const tokenNames = ['IG_FB_PAGE_TOKEN'] as const;
 const accountNames = ['IG_FB_ACCOUNT_ID'] as const;
 
-/** Nombre de cuenta del registro: letras, números, punto, guion y guion bajo. */
 const ACCOUNT_NAME = /^[A-Za-z0-9._-]{1,64}$/;
 
-/**
- * Cada cuenta de Instagram se define UNA vez en el registro del gateway
- * (`<IG_ACCOUNTS_DIR>/<nombre>.env`, modo 600) y los proyectos solo dicen cuál
- * usan (`IG_ACCOUNT=<nombre>` en su .env, o `--account` en el CLI). Así el token
- * no se copia a cada proyecto. Un proyecto sin `IG_ACCOUNT` sigue funcionando
- * con las claves de su propio .env.
- */
+/** Cada cuenta se define una vez en el registro del gateway y los proyectos solo dicen cuál usan, así el token no se copia. */
 export class EnvAccountResolver implements AccountResolverPort {
   constructor(private readonly accountsDir: string = process.env.IG_ACCOUNTS_DIR ?? './data/accounts') {}
 
@@ -39,7 +31,6 @@ export class EnvAccountResolver implements AccountResolverPort {
     return { id, username: values.IG_USERNAME ?? `account-${id}`, accessToken: token, capabilities, tokenFingerprint: fingerprintToken(token), ...(values.IG_ACCOUNT_TYPE === undefined ? {} : { accountType: values.IG_ACCOUNT_TYPE }) };
   }
 
-  /** Lee el .env del proyecto (si lo hay) y le aplica la cuenta del registro que indique IG_ACCOUNT o `--account`. */
   private async load(projectPath: string, explicitEnvFile?: string, accountName?: string): Promise<{ values: Record<string, string>; envPath: string }> {
     // Con --account el proyecto es opcional: la cuenta sale solo del registro.
     const projectEnv = projectPath === '' && accountName !== undefined ? undefined : await this.findEnv(projectPath, explicitEnvFile);

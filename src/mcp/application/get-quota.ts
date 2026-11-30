@@ -4,7 +4,7 @@ import type { UseCaseDeps } from "./context.js";
 import { formatSeconds } from "./fields.js";
 import { ok } from "./outcome.js";
 
-/** Cuota de publicación: 100 piezas por 24 h en las cuentas del gateway. */
+/** 100 piezas por 24 h en las cuentas del gateway. */
 export async function getQuota(
   deps: UseCaseDeps,
   params: Record<string, unknown>,

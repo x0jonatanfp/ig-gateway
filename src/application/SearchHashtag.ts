@@ -3,12 +3,7 @@ import { MAX_UNIQUE_HASHTAGS } from '../domain/Hashtags.js';
 import { PublicationError, invalidRequestError } from '../domain/PublicationError.js';
 import type { AccountResolverPort, InstagramGatewayPort } from '../domain/ports.js';
 
-/**
- * Id de un hashtag por su nombre (`GET /ig_hashtag_search`). Buscar (y pedir
- * `top_media`/`recent_media`) consume una de las 30 plazas de 7 días por
- * cuenta, así que cuando Meta rechaza la búsqueda con las plazas llenas se dice
- * con esas palabras y no se reintenta.
- */
+/** Con las 30 plazas llenas Meta no da código propio: se dice con esas palabras y no se reintenta. */
 export class SearchHashtag {
   constructor(private readonly gateway: InstagramGatewayPort, private readonly resolver: AccountResolverPort) {}
 
@@ -24,11 +19,7 @@ export class SearchHashtag {
     }
   }
 
-  /**
-   * Meta no documenta un código propio para el límite de 30 hashtags, así que
-   * se comprueba con `recently_searched_hashtags`: si la cuenta tiene las 30
-   * plazas ocupadas, ese es el motivo y no hay nada que reintentar.
-   */
+  /** Meta no documenta código para el límite: se comprueba con `recently_searched_hashtags`. */
   private async explain(account: Account, name: string, error: unknown): Promise<unknown> {
     if (!(error instanceof PublicationError) || error.code === 'AUTHENTICATION') return error;
     if (error.code === 'PERMISSION') {
@@ -46,7 +37,6 @@ export class SearchHashtag {
     );
   }
 
-  /** Plazas ocupadas; sin dato (fallo al consultarlo) se deja el error original. */
   private async occupiedSlots(account: Account): Promise<number> {
     try {
       return (await this.gateway.listRecentlySearchedHashtags(account, MAX_UNIQUE_HASHTAGS)).length;

@@ -1,6 +1,4 @@
-// Lectura de parámetros con los tipos que llegan por MCP. No se confía en el
-// esquema: el cliente puede mandar cualquier cosa, así que cada lector
-// devuelve undefined o el tipo correcto y el caso de uso decide.
+// El cliente puede mandar cualquier cosa: cada lector devuelve undefined o el tipo correcto.
 import type { UserTag } from "../domain/media-rules.js";
 
 export function str(params: Record<string, unknown>, key: string): string {
@@ -38,7 +36,7 @@ export function stringList(
     .filter((item) => item.length > 0);
 }
 
-/** Etiquetas de personas: descarta entradas sin username. */
+/** Descarta entradas sin username. */
 export function userTagList(
   params: Record<string, unknown>,
   key: string,
@@ -64,7 +62,6 @@ export function userTagList(
   return tags;
 }
 
-/** Recorta para una respuesta legible, conservando las palabras completas. */
 export function shorten(text: string, max: number): string {
   const flat = text.replace(/\s+/g, " ").trim();
   return flat.length > max ? `${flat.slice(0, max - 1).trimEnd()}…` : flat;

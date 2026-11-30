@@ -13,9 +13,7 @@ const { logger } = await import('../src/infrastructure/logging/Logger.js');
 
 describe('Logger', () => {
   it('writes app and error to the same file, in JSON', async () => {
-    // La consola va a stderr: stdout es solo la salida de máquina del CLI, y
-    // un aviso suelto ahí rompía el JSON que parsean storyteller y predictions
-    // («Unexpected non-whitespace character after JSON»).
+    // La consola va a stderr: un aviso por stdout rompía el JSON que parsean otros proyectos.
     const consoleTransport = logger.transports.find((transport) => transport instanceof winston.transports.Console);
     expect(consoleTransport?.stderrLevels).toMatchObject({ error: true, warn: true, info: true });
 

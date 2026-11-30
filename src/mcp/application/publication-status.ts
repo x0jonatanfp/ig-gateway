@@ -3,7 +3,6 @@ import type { UseCaseDeps } from "./context.js";
 import { shorten, str } from "./fields.js";
 import { fail, ok } from "./outcome.js";
 
-/** Estado de una publicación según el registro JSONL del gateway. */
 export async function publicationStatus(
   deps: UseCaseDeps,
   params: Record<string, unknown>,

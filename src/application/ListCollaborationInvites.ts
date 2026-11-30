@@ -2,7 +2,6 @@ import { MAX_COLLABORATION_LIMIT } from '../domain/Collaboration.js';
 import { invalidRequestError } from '../domain/PublicationError.js';
 import type { AccountResolverPort, InstagramGatewayPort } from '../domain/ports.js';
 
-/** Invitaciones de colaboración pendientes. Solo lectura. */
 export class ListCollaborationInvites {
   constructor(private readonly gateway: InstagramGatewayPort, private readonly resolver: AccountResolverPort) {}
   async execute(projectPath: string, envFile?: string, limit?: number) {

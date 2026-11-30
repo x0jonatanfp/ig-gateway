@@ -4,7 +4,6 @@ import type { UseCaseDeps } from "./context.js";
 import { isoDay, shorten, str } from "./fields.js";
 import { fail, ok } from "./outcome.js";
 
-/** Comentarios de una pieza, con el id que hace falta para moderar. */
 export async function listComments(
   deps: UseCaseDeps,
   params: Record<string, unknown>,

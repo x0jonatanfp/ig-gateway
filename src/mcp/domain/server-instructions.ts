@@ -1,13 +1,6 @@
 /**
- * Instrucciones del servidor (campo estándar `instructions` del `initialize`
- * de MCP). Las recibe el cliente al conectar y las incorpora a su prompt: aquí
- * viaja el criterio y el contexto operativo; la mecánica de cada parámetro vive
- * en las descripciones de `params` (tool-definition.ts).
- *
- * Va en cada `initialize`, así que se mantiene por debajo de 8 KB y sin datos
- * que caduquen solos. Las acciones citadas existen en actions.ts: lo vigila
- * tests/server-instructions.test.ts, que también comprueba que no se cuela
- * ningún secreto.
+ * Se envía en cada `initialize`: el criterio y el contexto operativo van aquí, la mecánica de cada
+ * parámetro en tool-definition.ts. Menos de 8 KB y sin secretos (lo vigila un test).
  */
 export const IG_SERVER_INSTRUCTIONS = `Publicas en Instagram a través del gateway local \`ig-gateway\`. Este MCP no habla con Meta ni guarda tokens de Meta: la cuenta sale del proyecto y todo pasa por el gateway.
 

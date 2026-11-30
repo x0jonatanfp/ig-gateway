@@ -101,12 +101,7 @@ const USE_CASES: Record<string, UseCase> = {
   delete_media: deleteMedia,
 };
 
-/**
- * Despacha `instagram(action, params)`. En una acción que escribe, un
- * parámetro desconocido es un error y no se escribe nada; en una lectura solo
- * se avisa al final, para no romper llamadas que hoy funcionan. Los fallos se
- * traducen por código y nunca incluyen el token.
- */
+/** En una escritura, un parámetro desconocido es error y no se escribe nada; en una lectura solo se avisa. */
 export async function runInstagramAction(
   deps: UseCaseDeps,
   action: string,

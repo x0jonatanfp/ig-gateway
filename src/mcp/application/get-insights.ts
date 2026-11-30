@@ -4,7 +4,6 @@ import type { UseCaseDeps } from "./context.js";
 import { str } from "./fields.js";
 import { fail, ok } from "./outcome.js";
 
-/** Un resultado de desglose como `media_product_type=FEED`. */
 function formatBreakdown(insight: InsightRecord): string[] {
   const breakdown = insight.breakdown;
   if (breakdown === undefined) return [];
@@ -16,10 +15,6 @@ function formatBreakdown(insight: InsightRecord): string[] {
   });
 }
 
-/**
- * Insights de una pieza (con `media_id`) o de la cuenta (sin él). Sin `metrics`,
- * el gateway pide las métricas de siempre.
- */
 export async function getInsights(
   deps: UseCaseDeps,
   params: Record<string, unknown>,

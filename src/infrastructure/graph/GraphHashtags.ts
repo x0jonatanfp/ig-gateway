@@ -5,10 +5,7 @@ import type { GraphRequest, GraphResponse } from './GraphTransport.js';
 
 const HASHTAG_MEDIA_FIELDS = 'id,caption,media_type,media_url,permalink,timestamp,like_count,comments_count';
 
-/**
- * Id de un hashtag por su nombre (`GET /ig_hashtag_search`). `q` va sin la
- * almohadilla. Cada nombre nuevo consume una de las 30 plazas de 7 días.
- */
+/** `q` va sin la almohadilla y cada nombre nuevo consume una de las 30 plazas de 7 días. */
 export async function searchHashtag(request: GraphRequest, account: Account, query: string): Promise<Hashtag> {
   const response = await request<GraphResponse>(account, '/ig_hashtag_search', { user_id: account.id, q: query });
   const id = response.data?.[0]?.id;
@@ -16,18 +13,13 @@ export async function searchHashtag(request: GraphRequest, account: Account, que
   return { id };
 }
 
-/** Datos del hashtag (`GET /{ig-hashtag-id}`): id y nombre sin la almohadilla. */
+/** El nombre viene sin la almohadilla. */
 export async function getHashtag(request: GraphRequest, account: Account, hashtagId: string): Promise<Hashtag> {
   const response = await request<GraphResponse>(account, `/${hashtagId}`, { fields: 'id,name' });
   return { id: response.id ?? hashtagId, ...(typeof response.name === 'string' ? { name: response.name } : {}) };
 }
 
-/**
- * Piezas públicas de un hashtag: las más populares (`top_media`) o las
- * publicadas en las últimas 24 h (`recent_media`). Meta avisa de que el cursor
- * `after` se repite en cada página, así que se corta cuando una página no trae
- * nada nuevo y no se repiten ids.
- */
+/** Meta repite el mismo cursor `after` en cada página: se corta cuando una no trae nada nuevo. */
 export async function listHashtagMedia(
   request: GraphRequest,
   account: Account,
@@ -67,11 +59,7 @@ export async function listHashtagMedia(
   return items.slice(0, cap);
 }
 
-/**
- * Hashtags que ocupan plaza del límite ahora mismo
- * (`GET /{ig-user-id}/recently_searched_hashtags`): son los consultados en los
- * últimos 7 días. Meta devuelve 25 por página y acepta hasta 30.
- */
+/** Son los consultados en los últimos 7 días; Meta devuelve 25 por página y acepta hasta 30. */
 export async function listRecentlySearchedHashtags(request: GraphRequest, account: Account, limit = MAX_UNIQUE_HASHTAGS): Promise<readonly Hashtag[]> {
   const response = await request<GraphResponse>(account, `/${account.id}/recently_searched_hashtags`, { limit: String(Math.min(limit, MAX_UNIQUE_HASHTAGS)) });
   return (response.data ?? []).flatMap((entry) => (typeof entry.id === 'string' ? [{ id: entry.id }] : []));

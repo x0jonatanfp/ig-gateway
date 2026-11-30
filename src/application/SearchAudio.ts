@@ -2,7 +2,6 @@ import { DEFAULT_AUDIO_LIMIT, MAX_AUDIO_LIMIT, isAudioType, type AudioTrack } fr
 import { invalidRequestError } from '../domain/PublicationError.js';
 import type { AccountResolverPort, InstagramGatewayPort } from '../domain/ports.js';
 
-/** Busca audio (música de Meta o sonidos originales de reels) para adjuntarlo a un reel. Solo lectura. */
 export class SearchAudio {
   constructor(private readonly gateway: InstagramGatewayPort, private readonly resolver: AccountResolverPort) {}
   async execute(projectPath: string, audioType = 'music', searchQuery?: string, limit?: number, envFile?: string): Promise<readonly AudioTrack[]> {

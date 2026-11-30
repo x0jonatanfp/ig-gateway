@@ -1,10 +1,7 @@
 /** Campos estructurados de una línea de log: JSON en winston, nunca interpolados. */
 export type LogFields = Record<string, unknown>;
 
-/**
- * Puerto de log: los casos de uso registran pasos sin depender de winston ni de
- * la infraestructura. El adaptador real (`appLogger`) redacta los campos.
- */
+/** Los casos de uso registran sin depender de winston; el adaptador real (`appLogger`) redacta. */
 export interface LoggerPort {
   debug(message: string, fields?: LogFields): void;
   info(message: string, fields?: LogFields): void;

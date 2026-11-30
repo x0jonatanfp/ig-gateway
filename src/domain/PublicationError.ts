@@ -38,11 +38,7 @@ export class PublicationError extends Error {
   }
 }
 
-/**
- * Entrada inválida: culpa de quien llama, nunca un fallo del gateway. Sin esto,
- * el manejador HTTP convertía un `Error` genérico en un 500 UNKNOWN y ocultaba
- * el mensaje real al cliente.
- */
+/** Culpa de quien llama: sin esto, un `Error` genérico salía como 500 UNKNOWN y ocultaba el mensaje. */
 export function invalidRequestError(message: string): PublicationError {
   return new PublicationError(message, { code: 'INVALID_REQUEST', retryable: false, status: 400 });
 }

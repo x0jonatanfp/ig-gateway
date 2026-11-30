@@ -7,10 +7,7 @@ import { toPublicAccount } from '../domain/Account.js';
 import type { HashtagFeed } from '../domain/Hashtags.js';
 import type { UserTag } from '../domain/MediaItem.js';
 
-// La configuración del propio gateway (PORT, IG_MEDIA_BASE_URL, IG_STAGING_DIR,
-// IG_GATEWAY_TOKEN) vive fuera del repo. El lanzador se la inyecta al servidor
-// HTTP; el CLI la carga del `.env` de la instalación (o de `IG_GATEWAY_ENV`)
-// para poder ejecutarse desde cualquier directorio.
+// La configuración vive fuera del repo: el CLI la carga del `.env` de la instalación (o de `IG_GATEWAY_ENV`).
 for (const candidate of [process.env.IG_GATEWAY_ENV, installEnvFile(import.meta.url)]) {
   if (!candidate) continue;
   try { process.loadEnvFile(candidate); } catch { /* sin fichero: se usan los defaults */ }
@@ -43,7 +40,6 @@ async function main(): Promise<unknown> {
     }
     case 'quota': return new GetQuota(d.gateway, d.resolver).execute(required('--project'), get('--env-file'));
     case 'media': {
-      // `--id` lee una pieza; con `--children`, sus hijos de carrusel. Sin `--id`, la lista de siempre.
       const id = get('--id');
       if (id === undefined) return new ListMedia(d.gateway, d.resolver).execute(required('--project'), get('--env-file'), get('--limit') === undefined ? undefined : Number(get('--limit')));
       return has('--children')
@@ -63,7 +59,6 @@ async function main(): Promise<unknown> {
     }
     case 'tags': return new ListTags(d.gateway, d.resolver).execute(required('--project'), get('--env-file'), get('--limit') === undefined ? undefined : Number(get('--limit')));
     case 'mentions': {
-      // `--text` responde; con `--comment` se lee el comentario mencionado y sin él, la pieza.
       const text = get('--text');
       const comment = get('--comment');
       if (text !== undefined) return new ReplyToMention(d.gateway, d.resolver).execute(required('--project'), required('--media'), text, comment, get('--env-file'));
@@ -82,7 +77,6 @@ async function main(): Promise<unknown> {
         : new ListHashtagMedia(d.gateway, d.resolver).execute(required('--project'), id, feed as HashtagFeed, get('--env-file'), limit);
     }
     case 'insights': {
-      // Con `--media`, la pieza; sin él, la cuenta. Métricas, periodo y desglose son opcionales.
       const metricType = get('--metric-type');
       if (metricType !== undefined && metricType !== 'time_series' && metricType !== 'total_value') {
         throw new PublicationError('--metric-type must be time_series or total_value', { code: 'INVALID_REQUEST', retryable: false, status: 2 });
@@ -98,13 +92,12 @@ async function main(): Promise<unknown> {
     case 'active-hours': return new GetActiveHours(d.gateway, d.resolver).execute(required('--project'), get('--timezone'), get('--env-file'));
     case 'live-media': return new ListLiveMedia(d.gateway, d.resolver).execute(required('--project'), get('--env-file'), get('--limit') === undefined ? undefined : Number(get('--limit')));
     case 'audio': {
-      // `--id` lee un audio concreto de la biblioteca; sin él, busca por palabras.
       const id = get('--id');
       if (id !== undefined) return new GetAudio(d.gateway, d.resolver).execute(required('--project'), id, get('--env-file'));
       return new SearchAudio(d.gateway, d.resolver).execute(required('--project'), get('--type') ?? 'music', get('--query'), get('--limit') === undefined ? undefined : Number(get('--limit')), get('--env-file'));
     }
     case 'like': {
-      // `--unlike` quita el like; `--media` y `--comment` son excluyentes.
+      // `--media` y `--comment` son excluyentes.
       return new SetLike(d.gateway, d.resolver).execute(required('--project'), get('--media'), get('--comment'), !has('--unlike'), get('--env-file'));
     }
     case 'collaboration': {
@@ -125,7 +118,7 @@ async function main(): Promise<unknown> {
   }
 }
 
-/** Nunca deja salir un token por stdout: quita accessToken y aplana sets. */
+/** Nunca deja salir un token por stdout. */
 function sanitize(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(sanitize);
   if (value instanceof Set) return [...value].map(sanitize);

@@ -13,7 +13,6 @@ export interface GraphResponse {
   followers_count?: number;
   biography?: string;
   website?: string;
-  // Pieza (`GET /{ig-media-id}`) y sus hijos.
   caption?: string;
   media_type?: string;
   media_product_type?: string;
@@ -28,11 +27,9 @@ export interface GraphResponse {
   total_comments_count?: number;
   alt_text?: string;
   is_comment_enabled?: boolean;
-  // Colaboradores (`GET /{ig-media-id}/collaborators`).
   invite_status?: string;
-  // Invitaciones de colaboración (`collaboration_invites`).
   media_owner_username?: string;
-  // Audio por id (`GET /{ig-audio-id}`): este endpoint llama `_url` al cover.
+  // Audio por id: este endpoint llama `_url` al cover, no `_uri`.
   audio_id?: string;
   title?: string;
   display_artist?: string;
@@ -65,10 +62,6 @@ export interface GraphResponse {
 
 export type RequestMethod = 'GET' | 'POST' | 'DELETE';
 
-/**
- * Petición suelta a la Graph API, tal y como la reciben los módulos que no
- * viven dentro de `GraphClient` (menciones y hashtags).
- */
 export type GraphRequest = <T extends GraphResponse>(account: Account, path: string, params: Record<string, string>, method?: RequestMethod) => Promise<T>;
 
 export interface GraphTransportOptions {
@@ -81,11 +74,7 @@ export interface GraphTransportOptions {
   sleep?: (milliseconds: number) => Promise<void>;
 }
 
-/**
- * Salida única a la Graph API: construye la URL con el token, aplica el freno
- * de llamadas, mantiene el contador compartido y traduce los errores de Meta.
- * `GraphClient` compone las operaciones sobre esto.
- */
+/** Salida única a Meta: URL con token, freno de llamadas, contador compartido y traducción de errores. */
 export class GraphTransport {
   private readonly baseUrl: string;
   readonly version: string;
@@ -93,9 +82,8 @@ export class GraphTransport {
   private readonly sleep: (milliseconds: number) => Promise<void>;
   private readonly maxCallsPerMinute: number;
   private readonly now: () => number;
-  /** Marcas de tiempo de las llamadas a Meta (ventana móvil de 1 minuto). */
   private readonly callTimes: number[] = [];
-  /** Ruta del registro compartido de llamadas; sin ella solo se cuenta en memoria. */
+  /** Sin ruta, solo se cuenta en memoria. */
   private readonly callsLogPath?: string;
   private callsSinceCompaction = 0;
   /** Llamadas de este proceso aún no confirmadas en el registro compartido. */
@@ -103,23 +91,18 @@ export class GraphTransport {
 
   constructor(options: GraphTransportOptions = {}) {
     this.version = options.version ?? process.env.IG_GRAPH_VERSION ?? 'v27.0';
-    // Un solo flujo: Instagram API con Facebook Login (token de Página). Es el
-    // único donde existen Business Discovery y el resto de lecturas de terceros.
+    // Un solo flujo: Instagram API con Facebook Login; Business Discovery solo existe ahí.
     this.baseUrl = options.baseUrl ?? 'https://graph.facebook.com';
     this.fetcher = options.fetcher ?? fetch;
-    // Freno suave: si se pasa el tope, se espera en vez de fallar. Una
-    // publicación normal gasta ~3 llamadas, así que 30/min no se nota nunca.
+    // Freno suave: si se pasa el tope, se espera en vez de fallar (~3 llamadas por publicación).
     this.maxCallsPerMinute = options.maxCallsPerMinute ?? Number(process.env.IG_MAX_CALLS_PER_MINUTE ?? 30);
     this.now = options.now ?? Date.now;
-    // Registro compartido de llamadas: el CLI arranca un proceso por ejecución,
-    // así que un contador solo en memoria mentiría entre ejecuciones. Solo se
-    // escribe si hay ruta configurada (los tests y las pruebas no lo tocan).
+    // El CLI arranca un proceso por ejecución: un contador solo en memoria mentiría.
     const callsLogPath = options.callsLogPath ?? process.env.IG_CALLS_LOG;
     if (callsLogPath !== undefined) this.callsLogPath = callsLogPath;
     this.sleep = options.sleep ?? ((milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)));
   }
 
-  /** Llamadas hechas a Meta en el último minuto (para diagnosticar el cupo). */
   getCallStats(): { callsLastHour: number; callsLastMinute: number; maxCallsPerMinute: number } {
     const now = this.now();
     const persisted = this.readPersistedCalls();
@@ -137,8 +120,7 @@ export class GraphTransport {
     await this.reserveCall();
     const url = new URL(`/${this.version}${path}`, this.baseUrl);
     const body = new URLSearchParams({ ...params, access_token: account.accessToken });
-    // GET y DELETE llevan los parámetros en la query con el token en Bearer;
-    // POST los manda en el formulario, como espera la Graph API.
+    // GET y DELETE van en la query con el token en Bearer; POST, en el formulario.
     if (method !== 'POST') for (const [key, value] of body) url.searchParams.set(key, value);
     let response: Response;
     try {
@@ -158,7 +140,6 @@ export class GraphTransport {
     return payload;
   }
 
-  /** Timestamps de llamadas del registro compartido (null si no se puede leer). */
   private readPersistedCalls(): number[] | null {
     if (this.callsLogPath === undefined) return null;
     try {
@@ -189,7 +170,7 @@ export class GraphTransport {
       .catch(() => undefined);
   }
 
-  /** El registro no debe crecer sin fin: se deja solo la última hora. */
+  /** Se deja solo la última hora para que el registro no crezca sin fin. */
   private async compactCallsLog(): Promise<void> {
     if (this.callsLogPath === undefined) return;
     try {
@@ -204,10 +185,7 @@ export class GraphTransport {
     }
   }
 
-  /**
-   * Freno suave: si en el último minuto ya se han hecho `maxCallsPerMinute`
-   * llamadas, espera a que la ventana se abra. Nunca falla por esto.
-   */
+  /** Espera a que la ventana se abra; nunca falla por el tope. */
   private async reserveCall(): Promise<void> {
     const prune = (): void => {
       const now = this.now();
@@ -240,14 +218,10 @@ export class GraphTransport {
     else if (code === 4 || code === 17 || code === 613) { mapped = 'RATE_LIMIT'; retryable = true; }
     else if (subcode === 2207109 || subcode === 2207081) { mapped = 'INVALID_REQUEST'; retryable = false; }
     else if (message.toLowerCase().includes('scheduled_publish_time')) { mapped = 'INVALID_REQUEST'; retryable = false; }
-    // Meta contesta "Timeout" (subcodigo 2207003) cuando se le atraganta
-    // descargar o procesar el medio. Es transitorio por definicion, pero caia en
-    // el `status === 400` de abajo y se marcaba como permanente: el 14-sep-2026
-    // dejo la cronica del storyteller sin publicar y sin un solo reintento.
+    // «Timeout» (2207003) es transitorio, pero caía en el 400 y se marcaba permanente: dejó una crónica sin publicar (14-sep-2026).
     else if (subcode === 2207003 || message.toLowerCase().includes('timeout')) { mapped = 'REMOTE_FAILURE'; retryable = true; }
     else if (status === 400) mapped = 'INVALID_REQUEST';
-    // `is_transient` lo manda Meta: si dice que es transitorio, se reintenta
-    // (salvo autenticacion y permisos, donde reintentar no aporta nada).
+    // Si Meta dice `is_transient`, se reintenta (salvo auth y permisos).
     if (error?.is_transient === true && mapped !== 'AUTHENTICATION' && mapped !== 'PERMISSION') retryable = true;
     return new PublicationError(message, { code: mapped, ...(subcode === undefined ? {} : { subcode }), ...(error?.fbtrace_id === undefined ? {} : { fbtrace: error.fbtrace_id }), retryable, status });
   }

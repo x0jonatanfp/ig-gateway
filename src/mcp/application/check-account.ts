@@ -3,7 +3,6 @@ import { resolveProject } from "./context.js";
 import type { UseCaseDeps } from "./context.js";
 import { ok } from "./outcome.js";
 
-/** Cuenta resuelta + salud del gateway: es el diagnóstico previo a publicar. */
 export async function checkAccount(
   deps: UseCaseDeps,
   params: Record<string, unknown>,

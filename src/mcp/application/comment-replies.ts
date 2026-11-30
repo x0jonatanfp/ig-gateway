@@ -4,7 +4,6 @@ import type { UseCaseDeps } from "./context.js";
 import { isoDay, shorten, str } from "./fields.js";
 import { fail, ok } from "./outcome.js";
 
-/** Respuestas de un comentario concreto, con el id de cada una. */
 export async function listReplies(
   deps: UseCaseDeps,
   params: Record<string, unknown>,
@@ -26,10 +25,7 @@ export async function listReplies(
   );
 }
 
-/**
- * Responde a un comentario concreto. Meta solo admite responder a comentarios
- * de primer nivel y no ocultos; las respuestas a una respuesta van al padre.
- */
+/** Meta solo admite comentarios de primer nivel y no ocultos; a una respuesta se responde en el padre. */
 export async function replyToComment(
   deps: UseCaseDeps,
   params: Record<string, unknown>,

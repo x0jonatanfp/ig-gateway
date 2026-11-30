@@ -25,8 +25,7 @@ export class DiskMediaStaging implements MediaStagingPort {
     const projectSegment = safeSegment(basename(project));
     try {
       await mkdir(directory, { recursive: true, mode: 0o750 });
-      // El umask de la unidad (0077) recorta el mode de mkdir: sin este chmod la carpeta queda 700
-      // y nginx (grupo del usuario) no puede servir el media que Meta descarga.
+      // El umask 0077 recorta el mode de mkdir: sin chmod, nginx no puede servir el media a Meta.
       await chmod(directory, 0o750);
       return await Promise.all(inputs.map(async (input) => {
         const id = `${Date.now()}-${randomUUID()}-${safeSegment(basename(input.path))}`;

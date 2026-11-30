@@ -2,12 +2,7 @@ import type { Account } from '../../domain/Account.js';
 import type { LikeResult, LikeTarget } from '../../domain/Likes.js';
 import type { GraphRequest, GraphResponse } from './GraphTransport.js';
 
-/**
- * Da o quita un like (`POST`/`DELETE /{ig-user-id}/likes`) a una pieza o a un
- * comentario. Necesita `instagram_manage_engagement`, que el token de Página del
- * gateway no siempre trae: sin él Meta responde PERMISSION y no hay reintento
- * que lo arregle. No vale en historias ni en cuentas privadas.
- */
+/** Necesita `instagram_manage_engagement`: sin él Meta responde PERMISSION y no hay reintento que lo arregle. */
 export async function setLike(
   request: GraphRequest,
   account: Account,

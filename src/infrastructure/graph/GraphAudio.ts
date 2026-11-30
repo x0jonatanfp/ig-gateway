@@ -2,12 +2,7 @@ import type { Account } from '../../domain/Account.js';
 import type { AudioTrack } from '../../domain/Audio.js';
 import type { GraphRequest, GraphResponse } from './GraphTransport.js';
 
-/**
- * Metadatos de un audio por su id (`GET /{ig-audio-id}`, Audio API del
- * 1-jun-2026). `user_id` es la cuenta que consulta. La respuesta de este
- * endpoint llama `cover_artwork_thumbnail_url` a lo que la búsqueda devuelve
- * como `cover_artwork_thumbnail_uri`: se aceptan las dos.
- */
+/** Este endpoint llama `cover_artwork_thumbnail_url` a lo que la búsqueda devuelve como `_uri`: se aceptan las dos. */
 export async function getAudio(request: GraphRequest, account: Account, audioId: string): Promise<AudioTrack> {
   const response = await request<GraphResponse>(account, `/${audioId}`, { user_id: account.id });
   const cover = typeof response.cover_artwork_thumbnail_url === 'string'

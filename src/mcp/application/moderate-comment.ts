@@ -14,7 +14,6 @@ function requireConfirm(
   );
 }
 
-/** Responde a un comentario. `text` es el comentario nuevo; no se inventa. */
 export async function replyComment(
   deps: UseCaseDeps,
   params: Record<string, unknown>,
@@ -37,7 +36,7 @@ export async function replyComment(
   );
 }
 
-/** Oculta un comentario. `comment_id` es el id del comentario, no el de la pieza. */
+/** `comment_id` es el del comentario, no el de la pieza. */
 export async function hideComment(
   deps: UseCaseDeps,
   params: Record<string, unknown>,
@@ -52,7 +51,6 @@ export async function hideComment(
   return ok(`Comentario ${comment.id} oculto.`);
 }
 
-/** Vuelve a mostrar un comentario oculto. */
 export async function unhideComment(
   deps: UseCaseDeps,
   params: Record<string, unknown>,
@@ -70,7 +68,7 @@ export async function unhideComment(
   return ok(`Comentario ${comment.id} visible otra vez.`);
 }
 
-/** Borra un comentario. Irreversible: exige `confirm: true`. */
+/** Irreversible: exige `confirm: true`. */
 export async function deleteComment(
   deps: UseCaseDeps,
   params: Record<string, unknown>,
@@ -88,7 +86,6 @@ export async function deleteComment(
   return ok(`Comentario ${comment.id} borrado. No se puede recuperar.`);
 }
 
-/** Abre los comentarios de una pieza (`comment_enabled=true`). */
 export async function openComments(
   deps: UseCaseDeps,
   params: Record<string, unknown>,
@@ -96,7 +93,6 @@ export async function openComments(
   return setComments(deps, params, true);
 }
 
-/** Cierra los comentarios de una pieza (`comment_enabled=false`). */
 export async function closeComments(
   deps: UseCaseDeps,
   params: Record<string, unknown>,

@@ -1,7 +1,6 @@
 import type { AccountResolverPort, InstagramGatewayPort } from '../domain/ports.js';
 import { invalidRequestError } from '../domain/PublicationError.js';
 
-/** Respuestas de un comentario concreto. Solo lectura. */
 export class ListReplies {
   constructor(private readonly gateway: InstagramGatewayPort, private readonly resolver: AccountResolverPort) {}
   async execute(projectPath: string, commentId: string, envFile?: string) {

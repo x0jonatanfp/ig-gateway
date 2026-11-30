@@ -6,12 +6,8 @@ import { str } from "./fields.js";
 import { fail, ok } from "./outcome.js";
 
 /**
- * Publicación real. Tres guardas antes de tocar el gateway:
- * 1. `preview_id` de una vista previa hecha en ESTE proceso;
- * 2. el contenido actual debe producir el mismo hash que aquella vista previa;
- * 3. `confirm: true`.
- * La clave de idempotencia sale del hash, así que un reintento del mismo
- * contenido no duplica el post: el gateway devuelve el previo.
+ * Tres guardas: `preview_id` de ESTE proceso, el mismo hash y `confirm: true`.
+ * La idempotencia sale del hash, así que el mismo contenido no duplica el post.
  */
 export async function publish(
   deps: UseCaseDeps,

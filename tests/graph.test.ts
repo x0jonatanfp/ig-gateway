@@ -70,9 +70,7 @@ describe('GraphClient publishing', () => {
   });
 
   it('retries the Meta media download (subcode 2207003) until the container lands', async () => {
-    // Caso visto en producción: Meta descarga el media de la URL pública y, con
-    // la red en mal estado, la mitad de las conexiones se quedan colgadas. El
-    // fallo es por conexión, así que se repite la misma imagen.
+    // Caso visto en producción: con la red en mal estado la descarga se cuelga por conexión.
     const expired = { error: { message: 'Timeout', code: 2, error_subcode: 2207003, fbtrace_id: 'TRACE' } };
     const { calls, fetcher } = fetchSequence(
       [expired, expired, { id: 'child-1' }, { id: 'child-2' }, { id: 'parent' }, { status_code: 'FINISHED' }, { id: 'published' }],
@@ -144,8 +142,7 @@ describe('GraphClient publishing', () => {
   });
 
   it('when media_publish fails but the item landed, reports it as published (checked on the account)', async () => {
-    // Caso real del 12-sep: Meta publica y responde «Application request limit
-    // reached» (4). Antes se reintentaba y salían 3 posts; ahora se comprueba.
+    // Caso real del 12-sep: Meta publica y responde «limit reached» (4); reintentar sacaba 3 posts.
     const { fetcher, calls } = fetchSequence([
       { id: 'container-1' },
       { status_code: 'FINISHED' },
@@ -239,8 +236,7 @@ describe('GraphClient queries', () => {
     // Insights de una pieza: sin period.
     const mediaRequested = await new GraphClient({ fetcher: async (input) => { requested = String(input); return jsonResponse({ data: [] }); } }).getInsights(account, 'media'); expect(mediaRequested).toEqual([]); expect(requested).toContain('metric=comments%2Clikes%2Creach%2Cviews%2Ctotal_interactions'); expect(requested).not.toContain('period=');
   });
-  // Contrato real de la API: ocultar usa hide=, abrir/cerrar usa comment_enabled=
-  // y borrar un comentario es DELETE sobre el id del comentario.
+  // Contrato real de la API: hide=, comment_enabled= y DELETE sobre el id del comentario.
   it.each([
     ['list', 'GET', '/media/comments', undefined],
     ['reply', 'POST', '/media/comments', { message: 'hello' }],

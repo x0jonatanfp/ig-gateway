@@ -1,18 +1,11 @@
 import { invalidRequestError } from './PublicationError.js';
 
-/**
- * Métricas de insights configurables. Meta documenta una tabla distinta por
- * `media_product_type` (pieza) y otra para la cuenta; pedir una métrica que no
- * está en la tabla de ese tipo vuelve como error opaco, así que se valida aquí
- * antes de gastar la llamada.
- */
+/** Meta documenta una tabla de métricas por `media_product_type`; una que no esté vuelve como error opaco. */
 
-/** Tipos de pieza con tabla propia de métricas documentadas. */
 export type InsightMediaType = 'FEED' | 'REELS' | 'STORY';
 
 export type InsightMetricType = 'time_series' | 'total_value';
 
-/** Consulta de insights: sin nada, el contrato por defecto de siempre. */
 export interface InsightsQuery {
   metrics?: readonly string[];
   period?: string;
@@ -21,10 +14,7 @@ export interface InsightsQuery {
   timeframe?: string;
 }
 
-/**
- * Métricas documentadas de una pieza. `period` no se elige: Meta devuelve
- * siempre `lifetime` en una pieza, y las de historia solo existen 24 h.
- */
+/** `period` no se elige: en una pieza Meta devuelve siempre `lifetime`. */
 export const MEDIA_INSIGHT_METRICS: Record<InsightMediaType, readonly string[]> = {
   FEED: [
     'comments',
@@ -87,9 +77,8 @@ export const MEDIA_INSIGHT_BREAKDOWNS: Record<string, readonly string[]> = {
 };
 
 /**
- * Métricas documentadas de la cuenta con el periodo que exige cada una y los
- * desgloses que admite. `online_followers` va con `lifetime` y `follower_count`
- * con `day`, como ya usaba el gateway.
+ * Cada métrica de la cuenta con el periodo que exige y los desgloses que
+ * admite; `online_followers` va con `lifetime` y `follower_count` con `day`.
  */
 export const ACCOUNT_INSIGHT_METRICS: Record<string, { period: string; breakdowns: readonly string[] }> = {
   accounts_engaged: { period: 'day', breakdowns: [] },
@@ -117,14 +106,10 @@ export const ACCOUNT_INSIGHT_METRIC_TYPES: readonly InsightMetricType[] = ['tota
 /** Meta retiró `last_14_days`, `last_30_days`, `last_90_days` y `prev_month` en v20.0. */
 export const ACCOUNT_INSIGHT_TIMEFRAMES: readonly string[] = ['this_month', 'this_week'];
 
-/** Sin métricas, el gateway pide lo de siempre: no cambia el contrato actual. */
 export const DEFAULT_MEDIA_INSIGHT_METRICS: readonly string[] = ['comments', 'likes', 'reach', 'views', 'total_interactions'];
 export const DEFAULT_ACCOUNT_INSIGHT_METRICS: readonly string[] = ['reach', 'profile_views'];
 
-/**
- * Acepta `reach,likes` (HTTP y CLI) o una lista ya separada (MCP). Vacío o solo
- * comas es un error de quien llama, no una petición sin métricas.
- */
+/** Acepta `reach,likes` o una lista ya separada; vacío es error de quien llama. */
 export function parseInsightMetrics(raw: string | readonly string[] | undefined): readonly string[] | undefined {
   if (raw === undefined) return undefined;
   const parts = (typeof raw === 'string' ? raw.split(',') : [...raw])
@@ -134,14 +119,12 @@ export function parseInsightMetrics(raw: string | readonly string[] | undefined)
   return parts;
 }
 
-/** Métricas que se pueden pedir para ese tipo de pieza (todas si el tipo no está en la tabla). */
 export function documentedMediaMetrics(mediaProductType?: string): readonly string[] {
   const type = mediaProductType?.toUpperCase();
   if (type === 'FEED' || type === 'REELS' || type === 'STORY') return MEDIA_INSIGHT_METRICS[type];
   return [...new Set(Object.values(MEDIA_INSIGHT_METRICS).flat())];
 }
 
-/** Valida una consulta de insights de una pieza. */
 export function validateMediaInsights(query: InsightsQuery, mediaProductType?: string): void {
   const allowed = documentedMediaMetrics(mediaProductType);
   const unknown = (query.metrics ?? []).filter((metric) => !allowed.includes(metric));
@@ -163,7 +146,6 @@ export function validateMediaInsights(query: InsightsQuery, mediaProductType?: s
   }
 }
 
-/** Valida una consulta de insights de la cuenta. */
 export function validateAccountInsights(query: InsightsQuery): void {
   const metrics = query.metrics ?? DEFAULT_ACCOUNT_INSIGHT_METRICS;
   const unknown = metrics.filter((metric) => ACCOUNT_INSIGHT_METRICS[metric] === undefined);

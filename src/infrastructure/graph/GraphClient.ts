@@ -36,19 +36,18 @@ export interface GraphClientOptions {
   baseUrl?: string;
   dryRun?: boolean;
   sleep?: (milliseconds: number) => Promise<void>;
-  /** Intentos para que Meta se descargue cada imagen (ver createMediaContainer). */
+  /** Reintentos de la descarga de la imagen por parte de Meta (subcode 2207003). */
   mediaAttempts?: number;
   mediaRetryDelayMs?: number;
 }
 
-/** Perfil de sondeo del contenedor: una foto está lista casi siempre al primer intento. */
 interface PollProfile {
   intervalMs: number;
   maxAttempts: number;
   timeoutMs: number;
 }
 
-/** Versión de Graph API por defecto: la última estable de Meta (v27.0, nov-2026). `IG_GRAPH_VERSION` la sobrescribe. */
+/** Última estable de Meta (v27.0, nov-2026); `IG_GRAPH_VERSION` la sobrescribe. */
 export const DEFAULT_GRAPH_VERSION = 'v27.0';
 
 export class GraphClient implements InstagramGatewayPort {
@@ -66,8 +65,7 @@ export class GraphClient implements InstagramGatewayPort {
   private readonly mediaRetryDelayMs: number;
 
   constructor(options: GraphClientOptions = {}) {
-    // Todo lo que habla con Meta —token, freno de llamadas, contador y
-    // traducción de errores— vive en GraphTransport.
+    // Token, freno de llamadas, contador y traducción de errores viven en GraphTransport.
     this.transport = new GraphTransport({
       ...(options.version === undefined ? {} : { version: options.version }),
       ...(options.fetcher === undefined ? {} : { fetcher: options.fetcher }),
@@ -78,8 +76,7 @@ export class GraphClient implements InstagramGatewayPort {
       ...(options.sleep === undefined ? {} : { sleep: options.sleep }),
     });
     this.graph = (account, path, params, method) => this.transport.request(account, path, params, method);
-    // Sondeo adaptativo: se pregunta poco al principio y se espacía. Las fotos
-    // están listas en uno o dos intentos; los vídeos tardan minutos.
+    // Sondeo adaptativo: las fotos están listas en uno o dos intentos; los vídeos tardan minutos.
     this.imagePolls = {
       intervalMs: options.pollIntervalMs ?? 2_000,
       maxAttempts: options.maxPollAttempts ?? 15,
@@ -95,15 +92,11 @@ export class GraphClient implements InstagramGatewayPort {
     this.now = options.now ?? Date.now;
     this.dryRun = options.dryRun ?? process.env.IG_DRY_RUN === '1';
     this.sleep = options.sleep ?? ((milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)));
-    // Meta no recibe el fichero: se descarga él la URL pública y, con la
-    // subida de la línea en mal estado, esa descarga caduca en unas conexiones
-    // y en otras no (subcode 2207003). Cada imagen se reintenta hasta que
-    // entra: cada intento abre una conexión nueva y vuelve a sortear el camino.
+    // Meta descarga él la URL pública y esa descarga caduca según la conexión (subcode 2207003).
     this.mediaAttempts = options.mediaAttempts ?? Number(process.env.IG_MEDIA_ATTEMPTS ?? 6);
     this.mediaRetryDelayMs = options.mediaRetryDelayMs ?? Number(process.env.IG_MEDIA_RETRY_DELAY_MS ?? 2_000);
   }
 
-  /** Llamadas hechas a Meta en el último minuto (para diagnosticar el cupo). */
   getCallStats(): { callsLastHour: number; callsLastMinute: number; maxCallsPerMinute: number } {
     return this.transport.getCallStats();
   }
@@ -113,8 +106,7 @@ export class GraphClient implements InstagramGatewayPort {
   }
 
   async checkAccount(account: Account): Promise<Account> {
-    // Con un token de Página, `/me` es la Página: la cuenta de Instagram se pide por su id.
-    // El campo `account_type` no existe en esta API.
+    // Con token de Página, `/me` es la Página: la cuenta de Instagram va por su id.
     const result = await this.request<GraphResponse>(account, `/${account.id}`, { fields: 'id,username,name,media_count,followers_count,biography,website' });
     return {
       ...account,
@@ -133,8 +125,7 @@ export class GraphClient implements InstagramGatewayPort {
     const fresh = cached !== undefined
       && options.refresh !== true
       && Date.now() - cached.at < this.quotaTtlMs
-      // Con poco margen se pregunta siempre: mejor gastar una llamada que
-      // intentar publicar sin cuota.
+      // Con poco margen se pregunta siempre: mejor gastar una llamada que publicar sin cuota.
       && cached.quota.quotaRemaining > cached.quota.quotaTotal * 0.2;
     if (fresh) return cached.quota;
 
@@ -148,7 +139,7 @@ export class GraphClient implements InstagramGatewayPort {
     return value;
   }
 
-  /** Tras publicar, la copia cacheada de la cuota sube uno (sin gastar llamada). */
+  /** Sube uno la cuota cacheada tras publicar, sin gastar llamada. */
   private bumpCachedQuota(accountId: string): void {
     const cached = this.quotaCache.get(accountId);
     if (!cached) return;
@@ -159,9 +150,7 @@ export class GraphClient implements InstagramGatewayPort {
   }
 
   async publish(request: PublishRequest): Promise<Publication> {
-    // Correlación: todas las líneas de una misma publicación comparten este id.
-    // Lo genera el caso de uso antes del staging; si no llega, se crea aquí para
-    // no dejar líneas sueltas sin identificar.
+    // Todas las líneas de una publicación comparten este id; si no llega, se genera aquí.
     const correlationId = request.correlationId ?? `publish-${randomUUID()}`;
     if (request.type === 'story' && request.collaborators?.length) {
       throw new PublicationError('Collaborators are not supported for stories', { code: 'INVALID_REQUEST', retryable: false, status: 400 });
@@ -172,7 +161,6 @@ export class GraphClient implements InstagramGatewayPort {
     if (request.audioId !== undefined && request.type !== 'reel') throw invalidRequestError('audio_id is supported only for reels');
     if (request.audioId === undefined && (request.audioVolume !== undefined || request.videoVolume !== undefined)) throw invalidRequestError('audio_volume and video_volume require audio_id');
     if (request.dryRun || this.dryRun) {
-      // Dry-run no toca la API: ni containers ni publicación.
       appLogger.info('publish dry run', { correlationId, type: request.type, pieces: request.media.length });
       return {
         id: `dry-run-${Date.now()}`,
@@ -187,8 +175,7 @@ export class GraphClient implements InstagramGatewayPort {
     const containerIds: string[] = [];
     for (const media of request.media) {
       const containerId = await this.createMediaContainer(request, media, correlationId);
-      // Meta rechaza el contenedor del carrusel si un hijo de vídeo no ha
-      // terminado de procesarse: se espera a cada vídeo antes de seguir.
+      // Meta rechaza el carrusel si un hijo de vídeo no ha terminado de procesarse.
       if (request.type === 'carousel' && isVideoMedia(media)) await this.waitForContainer(request.account, containerId, true, correlationId);
       containerIds.push(containerId);
     }
@@ -215,9 +202,7 @@ export class GraphClient implements InstagramGatewayPort {
     try {
       published = await this.request<GraphResponse>(request.account, `/${request.account.id}/media_publish`, { creation_id: creationId }, 'POST');
     } catch (error) {
-      // Meta ha llegado a publicar y responder «Application request limit
-      // reached» (código 4): reintentar a ciegas duplicó el post el 12-sep.
-      // Antes de decidir nada, se comprueba en la cuenta si la pieza salió.
+      // Meta llega a publicar y responde «limit reached» (código 4): reintentar a ciegas duplicó el post (12-sep).
       const verdict = await this.verifyPublication(request.account, request.caption.value, publishStartedAt, correlationId);
       if (verdict.outcome === 'published') {
         appLogger.warn('media_publish failed but the publication exists', { correlationId, containerId: creationId, remoteId: verdict.mediaId });
@@ -238,7 +223,7 @@ export class GraphClient implements InstagramGatewayPort {
         ? `${error.code}${error.subcode === undefined ? '' : `/${error.subcode}`}: ${error.message}`
         : String(error);
       if (verdict.outcome === 'absent') {
-        // Comprobado en la cuenta: no salió. Reintentar es seguro.
+        // Comprobado en la cuenta: no salió, así que reintentar es seguro.
         throw new PublicationError(
           `La publicación no salió (comprobado en la cuenta). ${detail}`,
           { code: 'REMOTE_FAILURE', retryable: true, cause: error },
@@ -257,12 +242,7 @@ export class GraphClient implements InstagramGatewayPort {
 
   async publishStory(request: PublishRequest): Promise<Publication> { return this.publish({ ...request, type: 'story' }); }
 
-  /**
-   * Biblioteca de audio de Instagram (Audio API del 1-jun-2026). `user_id` es la
-   * cuenta que consulta y `audio_type` separa la música de la colección de Meta
-   * (`music`) de los sonidos originales de reels (`original_sound`). Sin
-   * `search_query`, Meta devuelve lo que está de moda. Solo lectura.
-   */
+  /** Audio API del 1-jun-2026: `music` o `original_sound`; sin `search_query`, lo que está de moda. */
   async searchAudio(account: Account, audioType: AudioType, searchQuery?: string, limit = DEFAULT_AUDIO_LIMIT): Promise<readonly AudioTrack[]> {
     const params: Record<string, string> = {
       audio_type: audioType,
@@ -271,13 +251,12 @@ export class GraphClient implements InstagramGatewayPort {
     };
     if (searchQuery !== undefined && searchQuery !== '') params.search_query = searchQuery;
     const response = await this.request<GraphResponse>(account, '/ig_audio', params);
-    // La lista llega en `audio` (documentación de la Audio API, comprobado con una cuenta real el 23-nov-2026).
+    // La lista llega en `audio`, no en `data`.
     const entries = response.audio ?? [];
     return entries.flatMap((entry) => {
       const audioId = typeof entry.audio_id === 'string' ? entry.audio_id : undefined;
       if (!audioId) return [];
-      // `on_platform_audio_preview_link` es un enlace estable a la app;
-      // `download_url` es una descarga temporal de Meta.
+      // `download_url` es una descarga temporal; el enlace a la app es estable.
       const preview = typeof entry.on_platform_audio_preview_link === 'string'
         ? entry.on_platform_audio_preview_link
         : typeof entry.download_url === 'string' ? entry.download_url : undefined;
@@ -300,7 +279,6 @@ export class GraphClient implements InstagramGatewayPort {
       return (response.data ?? response.comments?.data ?? []) as unknown as Comment[];
     }
     if (action === 'open' || action === 'close') {
-      // La Graph API abre/cierra los comentarios de una pieza con comment_enabled.
       const response = await this.request<GraphResponse>(account, `/${mediaId}`, { comment_enabled: action === 'open' ? 'true' : 'false' }, 'POST');
       return { id: response.id ?? mediaId, text: '', username: '', createdAt: new Date().toISOString() };
     }
@@ -310,17 +288,12 @@ export class GraphClient implements InstagramGatewayPort {
       return { id: response.id ?? mediaId, text: '', username: '', createdAt: new Date().toISOString() };
     }
     const endpoint = action === 'reply' ? `/${mediaId}/comments` : `/${mediaId}`;
-    // Ocultar/mostrar un comentario se hace con hide=true/false.
     const params: Record<string, string> = action === 'reply' ? { message: value ?? '' } : { hide: String(action === 'hide') };
     const result = await this.request<GraphResponse>(account, endpoint, params, 'POST');
     return { id: result.id ?? mediaId, text: value ?? '', username: '', createdAt: new Date().toISOString(), ...(action === 'hide' || action === 'unhide' ? { hidden: action === 'hide' } : {}) };
   }
 
-  /**
-   * Borra una pieza (post, carrusel, reel o historia) con su id. Meta exige
-   * `instagram_manage_contents`; un carrusel se borra entero por el id del
-   * contenedor, nunca por el de un hijo. Es irreversible y no se reintenta.
-   */
+  /** Meta exige `instagram_manage_contents`; un carrusel se borra por el id del contenedor, nunca por un hijo. */
   async deleteMedia(account: Account, mediaId: string): Promise<DeletedMedia> {
     const response = await this.request<GraphResponse>(account, `/${mediaId}`, {}, 'DELETE');
     return { id: response.deleted_id ?? mediaId, deleted: response.success !== false };
@@ -355,7 +328,7 @@ export class GraphClient implements InstagramGatewayPort {
     return items.slice(0, cap);
   }
 
-  /** Respuestas de un comentario (solo vale con comentarios de primer nivel y no borrados). */
+  /** Solo con comentarios de primer nivel y no borrados. */
   async listReplies(account: Account, commentId: string): Promise<readonly Comment[]> {
     const response = await this.request<GraphResponse>(account, `/${commentId}/replies`, { fields: 'id,text,username,timestamp' });
     return (response.data ?? []).flatMap((entry) => {
@@ -370,51 +343,43 @@ export class GraphClient implements InstagramGatewayPort {
     });
   }
 
-  /** Responde a un comentario concreto (no crea uno nuevo en la pieza). */
   async replyToComment(account: Account, commentId: string, text: string): Promise<Comment> {
     const response = await this.request<GraphResponse>(account, `/${commentId}/replies`, { message: text }, 'POST');
     return { id: response.id ?? commentId, text, username: '', createdAt: new Date().toISOString() };
   }
 
-  // Etiquetas, menciones y hashtags: módulos aparte que reciben `graph`, la
-  // misma petición de siempre, para que este fichero solo delegue.
+  // Menciones, hashtags y compañía reciben `graph`; aquí solo se delega.
 
-  /** Piezas de otras cuentas en las que han etiquetado a esta. Solo lectura. */
   async listTags(account: Account, limit?: number): Promise<readonly InstagramMediaItem[]> {
     return fetchTags(this.graph, account, limit);
   }
 
-  /** Pieza en la que mencionan a la cuenta en el caption. Solo lectura. */
   async getMentionedMedia(account: Account, mediaId: string): Promise<MentionedMedia> {
     return fetchMentionedMedia(this.graph, account, mediaId);
   }
 
-  /** Comentario en el que mencionan a la cuenta. Solo lectura. */
   async getMentionedComment(account: Account, commentId: string): Promise<MentionedComment> {
     return fetchMentionedComment(this.graph, account, commentId);
   }
 
-  /** Comenta una mención: en la pieza o, con `commentId`, dentro del comentario. */
   async replyToMention(account: Account, mediaId: string, message: string, commentId?: string): Promise<Comment> {
     return postMentionReply(this.graph, account, mediaId, message, commentId);
   }
 
-  /** Id de un hashtag por su nombre: ocupa plaza del límite de 30 cada 7 días. */
+  /** Ocupa plaza del límite de hashtags (30 cada 7 días). */
   async searchHashtag(account: Account, query: string): Promise<Hashtag> {
     return fetchHashtagId(this.graph, account, query);
   }
 
-  /** Datos de un hashtag por su id. */
   async getHashtag(account: Account, hashtagId: string): Promise<Hashtag> {
     return fetchHashtag(this.graph, account, hashtagId);
   }
 
-  /** Piezas públicas de un hashtag (más populares o recientes). */
   async listHashtagMedia(account: Account, hashtagId: string, feed: HashtagFeed, limit?: number): Promise<readonly HashtagMedia[]> {
     return fetchHashtagMedia(this.graph, account, hashtagId, feed, limit);
   }
 
-  /** Hashtags que ocupan plaza del límite de 7 días ahora mismo. */
+  /** Los que ocupan plaza del límite de 7 días ahora mismo. */
   async listRecentlySearchedHashtags(account: Account, limit?: number): Promise<readonly Hashtag[]> {
     return fetchRecentlySearchedHashtags(this.graph, account, limit);
   }
@@ -424,7 +389,6 @@ export class GraphClient implements InstagramGatewayPort {
     return fetchInsights(this.graph, account, mediaId, query);
   }
 
-  /** Pieza por id: tipo de producto, permalink y contadores documentados. */
   async getMedia(account: Account, mediaId: string): Promise<MediaDetail> {
     return fetchMedia(this.graph, account, mediaId);
   }
@@ -433,12 +397,11 @@ export class GraphClient implements InstagramGatewayPort {
     return fetchMediaChildren(this.graph, account, mediaId);
   }
 
-  /** Directos en emisión ahora mismo (Meta no guarda histórico). */
+  /** Meta no guarda histórico: solo los que emiten ahora. */
   async listLiveMedia(account: Account, limit?: number): Promise<readonly LiveMedia[]> {
     return fetchLiveMedia(this.graph, account, limit);
   }
 
-  /** Metadatos de un audio de la biblioteca de Meta por su id. */
   async getAudio(account: Account, audioId: string): Promise<AudioTrack> {
     return fetchAudio(this.graph, account, audioId);
   }
@@ -463,11 +426,7 @@ export class GraphClient implements InstagramGatewayPort {
     return sendLike(this.graph, account, target, liked);
   }
 
-  /**
-   * Seguidores en línea por hora (`online_followers`). Meta solo guarda 30 días y
-   * sin `since`/`until` devuelve los dos últimos, que suelen llegar vacíos porque
-   * aún no están calculados: se piden 29 días para tener datos de verdad.
-   */
+  /** Meta guarda 30 días y sin `since`/`until` devuelve dos días aún sin calcular: se piden 29. */
   async getOnlineFollowers(account: Account): Promise<readonly OnlineFollowersDay[]> {
     const until = Math.floor(Date.now() / 1000);
     const since = until - 29 * 86_400;
@@ -477,17 +436,11 @@ export class GraphClient implements InstagramGatewayPort {
     return (values as Array<{ value?: Record<string, number>; end_time?: string }>).map((item) => ({ endTime: item.end_time ?? '', counts: item.value ?? {} }));
   }
 
-  /**
-   * Piezas publicadas en la cuenta. `instagramPostId` guarda el id de media,
-   * que no forma parte de ninguna URL: el permalink corto (instagram.com/p/<id>)
-   * solo se puede obtener preguntándoselo a la API, así que es este método el
-   * que da la URL canónica de cada pieza.
-   */
+  /** El permalink no se deduce del id: se pide a la API y se devuelve con cada pieza. */
   async listMedia(account: Account, limit = 50): Promise<readonly InstagramMediaItem[]> {
     const items: InstagramMediaItem[] = [];
     let after = '';
-    // El tope evita que una cuenta enorme dispare llamadas sin control; con 50
-    // por página cubre de sobra cuentas del tamaño de la comunidad.
+    // Tope de 10 páginas para que una cuenta enorme no dispare llamadas.
     for (let page = 0; page < 10; page += 1) {
       const params: Record<string, string> = { fields: 'id,permalink,caption,media_type,timestamp', limit: String(Math.min(limit, 50)) };
       if (after) params.after = after;
@@ -510,12 +463,7 @@ export class GraphClient implements InstagramGatewayPort {
     return items.slice(0, limit);
   }
 
-  /**
-   * Datos públicos de otra cuenta Business/Creator (Business Discovery).
-   * Es de solo lectura y se ejecuta sobre la cuenta del token, identificando
-   * el objetivo por username. Pagina el edge `media` con cursores hasta
-   * `limit` piezas (tope 100). Las URLs de media caducan: hay que descargarlas.
-   */
+  /** Business Discovery: cuenta ajena por username; sus `media_url` del CDN caducan. */
   async discoverAccount(account: Account, username: string, limit = 12): Promise<DiscoveredAccount> {
     const cap = Math.min(limit, 100);
     const media: DiscoveredMedia[] = [];
@@ -567,7 +515,7 @@ export class GraphClient implements InstagramGatewayPort {
     return { ...(profile as DiscoveredAccount), media: media.slice(0, cap) };
   }
 
-  /** Business Discovery devuelve «Invalid user id» (código 110) si el objetivo no es profesional o no existe. */
+  /** «Invalid user id» (código 110) si el objetivo no es profesional o no existe. */
   private async discoveryRequest(account: Account, fields: string): Promise<GraphResponse> {
     try {
       return await this.request<GraphResponse>(account, `/${account.id}`, { fields });
@@ -579,16 +527,7 @@ export class GraphClient implements InstagramGatewayPort {
     }
   }
 
-  /**
-   * Crea el contenedor de una imagen, reintentando la descarga de Meta.
-   *
-   * Meta no recibe el fichero: se lo descarga él de nuestra URL pública, y
-   * cuando esa descarga no termina a tiempo responde con el subcode 2207003
-   * («Timeout») sin devolver contenedor. El fallo es de la conexión, no del
-   * fichero, así que se repite la misma petición: cada intento es una
-   * conexión nueva. En los reintentos se añade un parámetro a la URL para que
-   * Meta no reutilice la descarga fallida que tenga en caché.
-   */
+  /** Meta descarga la URL él mismo y responde subcode 2207003 sin contenedor; el fallo es de la conexión, no del fichero. */
   private async createMediaContainer(request: PublishRequest, media: PublishRequest['media'][number], correlationId: string): Promise<string> {
     let lastError: unknown;
     for (let attempt = 1; attempt <= this.mediaAttempts; attempt += 1) {
@@ -616,15 +555,13 @@ export class GraphClient implements InstagramGatewayPort {
     throw lastError;
   }
 
-  /** La misma imagen con un parámetro propio del intento, para romper la caché de errores. */
   private mediaForAttempt(media: PublishRequest['media'][number], attempt: number): PublishRequest['media'][number] {
     if (attempt === 1) return media;
     return { ...media, path: `${media.path}${media.path.includes('?') ? '&' : '?'}r=${attempt}` };
   }
 
   private mediaParams(request: PublishRequest, media: PublishRequest['media'][number], carouselItem: boolean): Record<string, string> {
-    // En un carrusel, cada pieza de vídeo va como VIDEO con video_url: si se
-    // manda como IMAGE, Meta publica el carrusel sin el vídeo (12-nov).
+    // Un hijo de vídeo va como VIDEO; como IMAGE, Meta publica el carrusel sin él (12-nov).
     const carouselVideo = carouselItem && isVideoMedia(media);
     const params: Record<string, string> = {
       media_type: request.type === 'reel' ? 'REELS' : request.type === 'story' ? 'STORIES' : carouselVideo ? 'VIDEO' : 'IMAGE',
@@ -643,9 +580,7 @@ export class GraphClient implements InstagramGatewayPort {
       if (request.thumbOffset !== undefined) params.thumb_offset = String(request.thumbOffset);
       if (request.audioName !== undefined) params.audio_name = request.audioName;
       if (request.audioId !== undefined) {
-        // `audio_name` es solo la etiqueta del audio original del vídeo; para
-        // usar la biblioteca de Meta hay que mandar el id y la mezcla en
-        // `audio_configuration`, un objeto JSON dentro del formulario.
+        // `audio_name` es la etiqueta del audio propio; la biblioteca de Meta va en `audio_configuration`.
         const configuration: Record<string, string | number> = { audio_id: request.audioId };
         if (request.audioVolume !== undefined) configuration.audio_volume = validateAudioVolume('audio_volume', request.audioVolume);
         if (request.videoVolume !== undefined) configuration.video_volume = validateAudioVolume('video_volume', request.videoVolume);
@@ -671,12 +606,10 @@ export class GraphClient implements InstagramGatewayPort {
     let interval = profile.intervalMs;
     let polls = 0;
     for (let attempt = 0; attempt < profile.maxAttempts && Date.now() - startedAt <= profile.timeoutMs; attempt += 1) {
-      // `status` lleva el subcódigo del fallo cuando `status_code` es ERROR:
-      // sin él, un reel roto solo decía «ERROR» y no había forma de saber por qué.
+      // `status` es el subcódigo del fallo cuando `status_code` es ERROR.
       const result = await this.request<GraphResponse>(account, `/${containerId}`, { fields: 'status_code,status' });
       polls += 1;
-      // Cada sondeo va en debug: un vídeo puede preguntarse decenas de veces y
-      // el resumen en info ya dice cuántos fueron y cuánto tardó.
+      // Polls en debug: un vídeo puede preguntarse decenas de veces; el resumen va en info.
       appLogger.debug('container status', {
         correlationId,
         containerId,
@@ -705,11 +638,7 @@ export class GraphClient implements InstagramGatewayPort {
     );
   }
 
-  /**
-   * ¿Salió la publicación? Devuelve su id si aparece en la cuenta, `null` si se
-   * puede asegurar que no salió, o 'unknown' si no se pudo comprobar.
-   * Cuesta una llamada por intento y solo se usa cuando media_publish falla.
-   */
+  /** ¿Salió la publicación? Una llamada por intento, solo si `media_publish` falla. */
   private async verifyPublication(
     account: Account,
     caption: string,
@@ -725,8 +654,7 @@ export class GraphClient implements InstagramGatewayPort {
         const response = await this.request<GraphResponse>(account, `/${account.id}/media`, { fields: 'id,caption,timestamp', limit: '5' });
         items = (response.data ?? []) as Array<{ id?: string; caption?: string; timestamp?: string }>;
       } catch {
-        // Sin respuesta de la cuenta no se puede asegurar nada: queda en warn
-        // para que conste que la verificación no llegó a hacerse.
+        // Sin respuesta de la cuenta no se puede asegurar nada.
         appLogger.warn('publication check failed', { correlationId, attempt: attempt + 1 });
         return { outcome: 'unknown' };
       }
@@ -741,7 +669,7 @@ export class GraphClient implements InstagramGatewayPort {
   }
 }
 
-/** Un media es vídeo por su tipo MIME o por la extensión (la URL puede llevar query de reintento). */
+/** MIME o extensión: la URL puede llevar la query del reintento. */
 function isVideoMedia(media: PublishRequest['media'][number]): boolean {
   return media.mimeType?.startsWith('video/') === true || /\.(mp4|mov|m4v)(\?|$)/i.test(media.path);
 }

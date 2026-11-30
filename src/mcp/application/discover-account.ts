@@ -7,7 +7,6 @@ import { fail, ok } from "./outcome.js";
 const DEFAULT_LIMIT = 12;
 const MAX_LIMIT = 100;
 
-/** Datos públicos de otra cuenta Business/Creator (Business Discovery). */
 export async function discoverAccount(
   deps: UseCaseDeps,
   params: Record<string, unknown>,

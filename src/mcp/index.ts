@@ -4,9 +4,7 @@ import { createHttpIgGateway } from "./infrastructure/http-ig-gateway.js";
 import { startInstagramMcpServer } from "./infrastructure/mcp-server.js";
 import { createMediaFileChecker } from "./infrastructure/media-files.js";
 
-// Composition root: entorno → cliente del gateway → servidor MCP stdio.
-// Solo un error de configuración fatal (URL inválida) impide arrancar; sin
-// token el servidor arranca y cada tool explica qué falta.
+// Sin URL válida no arranca; sin token arranca y cada tool explica qué falta.
 async function main(): Promise<void> {
   const config = loadIgMcpConfig();
   await startInstagramMcpServer({

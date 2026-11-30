@@ -14,7 +14,6 @@ function limitOf(params: Record<string, unknown>): number {
   );
 }
 
-/** Invitaciones de colaboración pendientes: otra cuenta quiere que aparezcas en su pieza. */
 export async function listCollaborationInvites(
   deps: UseCaseDeps,
   params: Record<string, unknown>,
@@ -41,7 +40,7 @@ export async function listCollaborationInvites(
   );
 }
 
-/** Acepta o rechaza una invitación. Escritura real: exige `confirm: true`. */
+/** Escritura real: exige `confirm: true`. */
 export async function respondCollaborationInvite(
   deps: UseCaseDeps,
   params: Record<string, unknown>,
@@ -76,7 +75,6 @@ export async function respondCollaborationInvite(
   );
 }
 
-/** Piezas en las que la cuenta es colaboradora. */
 export async function listCollaborativeMedia(
   deps: UseCaseDeps,
   params: Record<string, unknown>,
@@ -104,7 +102,6 @@ export async function listCollaborativeMedia(
   );
 }
 
-/** Colaboradores de una pieza y el estado de su invitación. */
 export async function listCollaborators(
   deps: UseCaseDeps,
   params: Record<string, unknown>,

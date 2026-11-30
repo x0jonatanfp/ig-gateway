@@ -1,10 +1,6 @@
 import type { AccountResolverPort, InstagramGatewayPort } from '../domain/ports.js';
 import { invalidRequestError } from '../domain/PublicationError.js';
 
-/**
- * Responde a una mención (`POST /{ig-user-id}/mentions`). Con `commentId` la
- * respuesta va dentro del comentario; sin él, comenta la pieza mencionada.
- */
 export class ReplyToMention {
   constructor(private readonly gateway: InstagramGatewayPort, private readonly resolver: AccountResolverPort) {}
   async execute(projectPath: string, mediaId: string, message: string, commentId?: string, envFile?: string) {

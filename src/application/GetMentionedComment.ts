@@ -1,7 +1,6 @@
 import type { AccountResolverPort, InstagramGatewayPort } from '../domain/ports.js';
 import { invalidRequestError } from '../domain/PublicationError.js';
 
-/** Comentario en el que mencionan a la cuenta (`mentioned_comment`). Solo lectura. */
 export class GetMentionedComment {
   constructor(private readonly gateway: InstagramGatewayPort, private readonly resolver: AccountResolverPort) {}
   async execute(projectPath: string, commentId: string, envFile?: string) {

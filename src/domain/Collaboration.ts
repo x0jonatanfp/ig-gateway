@@ -1,7 +1,3 @@
-/**
- * Invitación de colaboración pendiente (`GET /{ig-user-id}/collaboration_invites`):
- * otra cuenta invita a esta a aparecer como colaboradora en una pieza suya.
- */
 export interface CollaborationInvite {
   mediaId: string;
   /** Cuenta que publicó la pieza e invita. */
@@ -11,7 +7,6 @@ export interface CollaborationInvite {
   mediaUrl?: string;
 }
 
-/** Pieza en la que esta cuenta es colaboradora aceptada (`collaborative_media`). */
 export interface CollaborativeMedia {
   id: string;
   permalink?: string;
@@ -30,7 +25,7 @@ export interface CollaborativeMedia {
   commentsCount?: number;
 }
 
-/** Colaborador de una pieza (`GET /{ig-media-id}/collaborators`); Meta admite hasta 5. */
+/** Meta admite hasta 5 colaboradores por pieza. */
 export interface Collaborator {
   id: string;
   username?: string;
@@ -38,7 +33,6 @@ export interface Collaborator {
   inviteStatus?: string;
 }
 
-/** Resultado de aceptar o rechazar una invitación. */
 export interface CollaborationInviteAnswer {
   mediaId: string;
   accepted: boolean;

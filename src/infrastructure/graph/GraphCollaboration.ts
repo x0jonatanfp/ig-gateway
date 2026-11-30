@@ -9,15 +9,11 @@ import {
 } from '../../domain/Collaboration.js';
 import type { GraphRequest, GraphResponse } from './GraphTransport.js';
 
-// `total_*` y `saved_count` no valen en hijos de carrusel; en la arista de la
-// cuenta sí. Se piden los campos que Meta documenta para `collaborative_media`.
+// `total_*` y `saved_count` no valen en hijos de carrusel, sí en la arista de la cuenta.
 const COLLABORATIVE_MEDIA_FIELDS = 'id,caption,media_type,media_product_type,media_url,thumbnail_url,permalink,username,timestamp,like_count,comments_count';
 const COLLABORATOR_FIELDS = 'id,username,invite_status';
 
-/**
- * Invitaciones pendientes (`GET /{ig-user-id}/collaboration_invites`). Meta
- * devuelve 10 por defecto y no documenta máximo; se pide una sola página.
- */
+/** Meta devuelve 10 por defecto y no documenta máximo: se pide una sola página. */
 export async function listCollaborationInvites(
   request: GraphRequest,
   account: Account,
@@ -38,10 +34,7 @@ export async function listCollaborationInvites(
   });
 }
 
-/**
- * Acepta o rechaza una invitación (`POST /{ig-user-id}/collaboration_invites`).
- * `accept` viaja como booleano en el formulario; Meta responde `{success:true}`.
- */
+/** `accept` viaja como booleano en el formulario; Meta responde `{success:true}`. */
 export async function respondToCollaborationInvite(
   request: GraphRequest,
   account: Account,
@@ -57,11 +50,7 @@ export async function respondToCollaborationInvite(
   return { mediaId, accepted: accept, success: response.success !== false };
 }
 
-/**
- * Piezas en las que la cuenta es colaboradora (`GET /{ig-user-id}/collaborative_media`).
- * Pagina con `after` como el resto de aristas, sin repetir ids si un cursor se
- * repite.
- */
+/** Pagina con `after`, sin repetir ids si un cursor se repite. */
 export async function listCollaborativeMedia(
   request: GraphRequest,
   account: Account,
@@ -101,7 +90,6 @@ export async function listCollaborativeMedia(
   return items.slice(0, cap);
 }
 
-/** Colaboradores de una pieza y en qué estado está su invitación. */
 export async function listCollaborators(
   request: GraphRequest,
   account: Account,

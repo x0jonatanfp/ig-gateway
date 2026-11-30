@@ -4,7 +4,6 @@ import type { UseCaseDeps } from "./context.js";
 import { isoDay, shorten, str } from "./fields.js";
 import { fail, ok } from "./outcome.js";
 
-/** Pieza en la que mencionan a la cuenta en el caption (`mentioned_media`). */
 export async function getMentionedMedia(
   deps: UseCaseDeps,
   params: Record<string, unknown>,
@@ -30,7 +29,6 @@ export async function getMentionedMedia(
   );
 }
 
-/** Comentario en el que mencionan a la cuenta (`mentioned_comment`). */
 export async function getMentionedComment(
   deps: UseCaseDeps,
   params: Record<string, unknown>,
@@ -52,10 +50,6 @@ export async function getMentionedComment(
   );
 }
 
-/**
- * Comenta una mención (`POST /{ig-user-id}/mentions`). Con `comment_id` la
- * respuesta va dentro de ese comentario; sin él, en la pieza.
- */
 export async function replyToMention(
   deps: UseCaseDeps,
   params: Record<string, unknown>,

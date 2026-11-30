@@ -7,7 +7,6 @@ import { fail, ok } from "./outcome.js";
 const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 100;
 
-/** Pieza por id con sus contadores y su `mediaProductType`. */
 export async function mediaDetail(
   deps: UseCaseDeps,
   params: Record<string, unknown>,
@@ -51,7 +50,6 @@ export async function mediaDetail(
   return ok(`Pieza ${media.id}:\n${lines.join("\n")}`);
 }
 
-/** Hijos de un carrusel, en el orden en que los devuelve Meta. */
 export async function mediaChildren(
   deps: UseCaseDeps,
   params: Record<string, unknown>,
@@ -79,7 +77,6 @@ export async function mediaChildren(
   );
 }
 
-/** Directos en emisión ahora mismo. */
 export async function liveMedia(
   deps: UseCaseDeps,
   params: Record<string, unknown>,

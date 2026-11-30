@@ -1,10 +1,7 @@
-// Reglas de publicación que el gateway documenta y aplica. Se validan aquí
-// para fallar antes de llamar al gateway: un dry-run también gasta cuota de
-// llamadas a Meta (resolver de cuenta y cuota), así que no se manda basura.
+// Se valida aquí para fallar antes de llamar al gateway: un dry-run también gasta llamadas a Meta.
 
 export type PublicationType = "photo" | "carousel" | "reel" | "story";
 
-/** Tipos que acepta `POST /v1/publications` (campo `type`). */
 export const PUBLICATION_TYPES: readonly PublicationType[] = [
   "photo",
   "carousel",
@@ -12,7 +9,7 @@ export const PUBLICATION_TYPES: readonly PublicationType[] = [
   "story",
 ];
 
-/** Límites verificados en ig-gateway (Caption.ts / MediaItem.ts). */
+/** Los mismos límites que aplica el gateway. */
 export const MAX_CAPTION_CHARS = 2_200;
 // Instagram recortó los hashtags a 5 por post y por reel el 18-dic-2025; la
 // documentación de Meta sigue diciendo 30.
@@ -52,8 +49,7 @@ export function isPublicationType(value: string): value is PublicationType {
 }
 
 export function countHashtags(caption: string): number {
-  // Mismo patrón que el gateway: solo cuentan los # precedidos de espacio o
-  // inicio, para no contar un # dentro de una palabra o una URL.
+  // Solo cuentan los # precedidos de espacio o inicio, igual que el gateway.
   return [...caption.matchAll(/(?:^|\s)#([\p{L}\p{N}_]+)/gu)].length;
 }
 
@@ -61,10 +57,7 @@ export function countMentions(caption: string): number {
   return [...caption.matchAll(/(?:^|\s)@([\p{L}\p{N}._]+)/gu)].length;
 }
 
-/**
- * Devuelve el primer problema del borrador, o null si es publicable. Los
- * mensajes nombran la regla concreta: quien llama puede corregir sin adivinar.
- */
+/** Los mensajes nombran la regla concreta para corregir sin adivinar. */
 export function validateDraft(draft: PublicationDraft): string | null {
   const count = draft.media.length;
   if (count === 0) {

@@ -2,7 +2,7 @@ import { isValidTimeZone, summarizeActiveHours, type ActiveHours } from '../doma
 import { PublicationError } from '../domain/PublicationError.js';
 import type { AccountResolverPort, InstagramGatewayPort } from '../domain/ports.js';
 
-/** Horas en las que más seguidores de la cuenta están en línea, en la zona pedida (UTC por defecto). */
+/** UTC por defecto. */
 export class GetActiveHours {
   constructor(private readonly gateway: InstagramGatewayPort, private readonly resolver: AccountResolverPort) {}
   async execute(projectPath: string, timeZone = 'UTC', envFile?: string): Promise<ActiveHours> {

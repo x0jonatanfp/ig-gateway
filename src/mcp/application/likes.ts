@@ -4,11 +4,7 @@ import type { UseCaseDeps } from "./context.js";
 import { str } from "./fields.js";
 import { fail, ok } from "./outcome.js";
 
-/**
- * Da o quita un like a una pieza o a un comentario. Meta exige
- * `instagram_manage_engagement`; sin ese permiso la respuesta es PERMISSION y
- * no hay reintento que lo arregle.
- */
+/** Necesita `instagram_manage_engagement`: sin él la respuesta es PERMISSION y no hay reintento. */
 export async function setLike(
   deps: UseCaseDeps,
   params: Record<string, unknown>,
@@ -49,7 +45,6 @@ export async function setLike(
   );
 }
 
-/** `like`: pone el like. */
 export async function like(
   deps: UseCaseDeps,
   params: Record<string, unknown>,
@@ -57,7 +52,6 @@ export async function like(
   return setLike(deps, params, true);
 }
 
-/** `unlike`: quita el like. */
 export async function unlike(
   deps: UseCaseDeps,
   params: Record<string, unknown>,

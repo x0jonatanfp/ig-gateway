@@ -41,11 +41,7 @@ function breakdownOf(entry: RawInsight): Insight['breakdown'] | undefined {
   return { dimensionKeys, results };
 }
 
-/**
- * Insights de una pieza o de la cuenta. Las métricas ya llegan validadas contra
- * la tabla documentada (domain/Insights.ts): aquí solo se eligen los parámetros
- * de cada alcance. Sin consulta, se piden las de siempre.
- */
+/** Las métricas llegan ya validadas en domain/Insights.ts: aquí solo se eligen los parámetros de cada alcance. */
 export async function getInsights(
   request: GraphRequest,
   account: Account,

@@ -3,7 +3,6 @@ import { invalidRequestError } from '../domain/PublicationError.js';
 
 const MAX_LIMIT = 100;
 
-/** Piezas de otras cuentas en las que han etiquetado a esta (`/tags`). Solo lectura. */
 export class ListTags {
   constructor(private readonly gateway: InstagramGatewayPort, private readonly resolver: AccountResolverPort) {}
   async execute(projectPath: string, envFile?: string, limit?: number) {

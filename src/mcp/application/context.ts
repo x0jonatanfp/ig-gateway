@@ -11,7 +11,6 @@ export interface UseCaseDeps {
   gateway: IgGatewayPort;
   previews: PreviewRegistry;
   mediaFiles: MediaFileChecker;
-  /** Proyecto por defecto (IG_DEFAULT_PROJECT) si la tool no recibe uno. */
   defaultProject: string | undefined;
 }
 
@@ -19,11 +18,7 @@ export type ProjectResolution =
   | { ok: true; project: string }
   | { ok: false; outcome: ToolOutcome };
 
-/**
- * La cuenta sale del proyecto: su `.env` lleva `IG_ACCOUNT`. El MCP nunca
- * elige cuenta ni acepta tokens de Meta, así que sin proyecto no hay nada que
- * hacer y se explica cómo darlo.
- */
+/** La cuenta sale del proyecto (`IG_ACCOUNT` en su `.env`): el MCP no elige cuenta ni acepta tokens. */
 export function resolveProject(
   params: Record<string, unknown>,
   defaultProject: string | undefined,

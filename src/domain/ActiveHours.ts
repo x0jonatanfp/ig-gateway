@@ -1,8 +1,4 @@
-/**
- * Seguidores en línea de un día, tal como los da Meta (`online_followers`): el
- * día acaba en `endTime` (medianoche del Pacífico) y las claves 0-23 son las
- * horas de ese día. Un día que Meta aún no ha calculado llega sin claves.
- */
+/** Meta cierra el día en medianoche del Pacífico: las claves 0-23 son sus horas, y un día sin calcular llega vacío. */
 export interface OnlineFollowersDay {
   endTime: string;
   counts: Readonly<Record<string, number>>;
@@ -13,21 +9,16 @@ export interface ActiveHour {
   average: number;
 }
 
-/** Media de seguidores en línea por hora, en la zona pedida. */
 export interface ActiveHours {
   timeZone: string;
-  /** Días con datos que entran en la media. */
   days: number;
-  /** Las 24 horas de la zona, de 0 a 23. */
   hours: readonly ActiveHour[];
-  /** Las horas con más seguidores en línea, de mayor a menor. */
   peak: readonly ActiveHour[];
 }
 
 const HOUR_MS = 3_600_000;
 const DAY_MS = 24 * HOUR_MS;
 
-/** true si `timeZone` es una zona IANA que el runtime conoce. */
 export function isValidTimeZone(timeZone: string): boolean {
   try {
     new Intl.DateTimeFormat('en-GB', { timeZone });
@@ -37,12 +28,7 @@ export function isValidTimeZone(timeZone: string): boolean {
   }
 }
 
-/**
- * Convierte cada hora del Pacífico a la hora de `timeZone` y hace la media por
- * hora. No se da por supuesta ninguna diferencia horaria: el inicio de cada día
- * es el `endTime` del anterior (así el día del cambio de hora dura 23 o 25 h) o,
- * si no lo hay, 24 h antes de su propio `endTime`.
- */
+/** El día empieza en el `endTime` del anterior, así el del cambio de hora dura 23 o 25 h en vez de suponer 24. */
 export function summarizeActiveHours(days: readonly OnlineFollowersDay[], timeZone: string, peakSize = 3): ActiveHours {
   const hourOf = new Intl.DateTimeFormat('en-GB', { timeZone, hour: 'numeric', hourCycle: 'h23' });
   const sums = new Array<number>(24).fill(0);

@@ -2,10 +2,7 @@ import { MAX_UNIQUE_HASHTAGS } from '../domain/Hashtags.js';
 import { invalidRequestError } from '../domain/PublicationError.js';
 import type { AccountResolverPort, InstagramGatewayPort } from '../domain/ports.js';
 
-/**
- * Hashtags que ocupan plaza del límite de 30 en la ventana de 7 días, con su
- * id: es la forma de saber si queda hueco antes de buscar otro. Solo lectura.
- */
+/** Es la forma de saber si queda hueco antes de buscar otro. */
 export class ListRecentlySearchedHashtags {
   constructor(private readonly gateway: InstagramGatewayPort, private readonly resolver: AccountResolverPort) {}
   async execute(projectPath: string, envFile?: string, limit?: number) {

@@ -29,17 +29,16 @@ export interface PublishMediaInput {
   videoVolume?: number;
 }
 
-/** Ajustes inyectables: reintentos y el log del servicio. */
 export interface PublishMediaOptions {
   logger?: LoggerPort;
   maxAttempts?: number;
-  /** Espera entre intentos (inyectable para no dormir en los tests). */
+  /** Inyectable para no dormir en los tests. */
   sleep?: (milliseconds: number) => Promise<void>;
-  /** Sin espera en el primer intento; luego se espacía para no gastar llamadas a lo tonto. */
+  /** El primer intento no espera; luego se espacía para no gastar llamadas a lo tonto. */
   retryDelaysMs?: readonly number[];
 }
 
-/** Paso en el que va la publicación: un fallo deja en el log en cuál ocurrió. */
+/** Un fallo deja en el log en qué paso ocurrió. */
 type PublishPhase = 'resolve' | 'validate' | 'quota' | 'staging' | 'publish' | 'record' | 'done';
 
 interface PublishRun {
@@ -68,9 +67,7 @@ export class PublishMedia {
   }
 
   async execute(input: PublishMediaInput) {
-    // El id de correlación se genera aquí, antes del staging, y viaja en todas
-    // las líneas de esta publicación (caso de uso y GraphClient): así se
-    // reconstruye con un solo filtro en el log. Va por parámetro, nunca global.
+    // Se genera aquí, antes del staging: un solo filtro del log reconstruye la publicación entera.
     const run: PublishRun = { correlationId: `publish-${randomUUID()}`, phase: 'resolve', startedAt: Date.now() };
     try {
       return await this.publish(input, run);
@@ -80,11 +77,7 @@ export class PublishMedia {
     }
   }
 
-  /**
-   * Todo fallo queda en el log del servicio (fase, código y motivo) y en el
-   * registro de publicaciones: sin esto, un error no reintentable (un
-   * contenedor en ERROR, por ejemplo) solo se veía en quien llamaba.
-   */
+  /** Sin esto, un error no reintentable (un contenedor en ERROR) solo se veía en quien llamaba. */
   private async recordFailure(error: unknown, run: PublishRun): Promise<void> {
     const publicationError = error instanceof PublicationError ? error : undefined;
     const message = error instanceof Error ? error.message : String(error);
@@ -201,7 +194,7 @@ export class PublishMedia {
     if (input.audioId !== undefined && type !== 'reel') this.rejectCapability('audio_id is supported only for reels');
   }
 
-  /** Los volúmenes son una entrada inválida (400), no un problema de permisos. */
+  /** Entrada inválida (400), no un problema de permisos. */
   private validateAudio(input: PublishMediaInput): void {
     if (input.audioId === undefined && (input.audioVolume !== undefined || input.videoVolume !== undefined)) {
       throw invalidRequestError('audio_volume and video_volume require audio_id');

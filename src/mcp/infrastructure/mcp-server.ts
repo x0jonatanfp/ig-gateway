@@ -51,7 +51,6 @@ export async function callInstagramTool(
   };
 }
 
-/** Servidor MCP stdio con la tool `instagram`: catálogo y despacho. */
 export function createInstagramMcpServer(deps: UseCaseDeps): Server {
   const server = new Server(
     { name: "ig-mcp", version: "0.1.0" },
