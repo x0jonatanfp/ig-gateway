@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { GraphClient, DiskMediaStaging, EnvAccountResolver, installEnvFile, JsonlPublicationLog } from '../infrastructure/index.js';
-import { CheckAccount, DeleteMedia, DiscoverAccount, GetActiveHours, GetHashtag, GetInsights, GetMentionedComment, GetMentionedMedia, GetQuota, ListHashtagMedia, ListMedia, ListRecentlySearchedHashtags, ListReplies, ListStories, ListTags, ModerateComment, PublishMedia, PublishStory, ReplyToComment, ReplyToMention, SearchAudio, SearchHashtag, SweepStaging } from '../application/index.js';
+import { CheckAccount, DeleteMedia, DiscoverAccount, GetActiveHours, GetAudio, GetHashtag, GetInsights, GetMedia, GetMentionedComment, GetMentionedMedia, GetQuota, ListCollaborationInvites, ListCollaborativeMedia, ListCollaborators, ListHashtagMedia, ListLiveMedia, ListMedia, ListMediaChildren, ListRecentlySearchedHashtags, ListReplies, ListStories, ListTags, ModerateComment, PublishMedia, PublishStory, ReplyToComment, ReplyToMention, RespondToCollaborationInvite, SearchAudio, SearchHashtag, SetLike, SweepStaging } from '../application/index.js';
 import { appLogger } from '../infrastructure/logging/Logger.js';
 import { PublicationError } from '../domain/PublicationError.js';
 import { toPublicAccount } from '../domain/Account.js';
@@ -42,7 +42,14 @@ async function main(): Promise<unknown> {
       return { ...toPublicAccount(account), calls };
     }
     case 'quota': return new GetQuota(d.gateway, d.resolver).execute(required('--project'), get('--env-file'));
-    case 'media': return new ListMedia(d.gateway, d.resolver).execute(required('--project'), get('--env-file'), get('--limit') === undefined ? undefined : Number(get('--limit')));
+    case 'media': {
+      // `--id` lee una pieza; con `--children`, sus hijos de carrusel. Sin `--id`, la lista de siempre.
+      const id = get('--id');
+      if (id === undefined) return new ListMedia(d.gateway, d.resolver).execute(required('--project'), get('--env-file'), get('--limit') === undefined ? undefined : Number(get('--limit')));
+      return has('--children')
+        ? new ListMediaChildren(d.gateway, d.resolver).execute(required('--project'), id, get('--env-file'))
+        : new GetMedia(d.gateway, d.resolver).execute(required('--project'), id, get('--env-file'));
+    }
     case 'discover': return new DiscoverAccount(d.gateway, d.resolver).execute(get('--account') === undefined ? required('--project') : (get('--project') ?? ''), required('--username'), get('--env-file'), get('--limit') === undefined ? undefined : Number(get('--limit')), get('--account'));
     case 'comments': return new ModerateComment(d.gateway, d.resolver).execute(required('--project'), required('--media'), get('--reply') ? 'reply' : 'list', get('--reply'), get('--env-file'));
     case 'delete-media': return new DeleteMedia(d.gateway, d.resolver, d.log).execute(required('--project'), required('--media'), get('--env-file'));
@@ -74,11 +81,47 @@ async function main(): Promise<unknown> {
         ? new GetHashtag(d.gateway, d.resolver).execute(required('--project'), id, get('--env-file'))
         : new ListHashtagMedia(d.gateway, d.resolver).execute(required('--project'), id, feed as HashtagFeed, get('--env-file'), limit);
     }
-    case 'insights': return new GetInsights(d.gateway, d.resolver).execute(required('--project'), get('--media'), get('--env-file'));
+    case 'insights': {
+      // Con `--media`, la pieza; sin él, la cuenta. Métricas, periodo y desglose son opcionales.
+      const metricType = get('--metric-type');
+      if (metricType !== undefined && metricType !== 'time_series' && metricType !== 'total_value') {
+        throw new PublicationError('--metric-type must be time_series or total_value', { code: 'INVALID_REQUEST', retryable: false, status: 2 });
+      }
+      return new GetInsights(d.gateway, d.resolver).execute(required('--project'), get('--media'), get('--env-file'), {
+        ...(get('--metrics') === undefined ? {} : { metrics: get('--metrics') as string }),
+        ...(get('--period') === undefined ? {} : { period: get('--period') as string }),
+        ...(get('--breakdown') === undefined ? {} : { breakdown: get('--breakdown') as string }),
+        ...(metricType === undefined ? {} : { metricType }),
+        ...(get('--timeframe') === undefined ? {} : { timeframe: get('--timeframe') as string }),
+      });
+    }
     case 'active-hours': return new GetActiveHours(d.gateway, d.resolver).execute(required('--project'), get('--timezone'), get('--env-file'));
-    case 'audio': return new SearchAudio(d.gateway, d.resolver).execute(required('--project'), get('--type') ?? 'music', get('--query'), get('--limit') === undefined ? undefined : Number(get('--limit')), get('--env-file'));
+    case 'live-media': return new ListLiveMedia(d.gateway, d.resolver).execute(required('--project'), get('--env-file'), get('--limit') === undefined ? undefined : Number(get('--limit')));
+    case 'audio': {
+      // `--id` lee un audio concreto de la biblioteca; sin él, busca por palabras.
+      const id = get('--id');
+      if (id !== undefined) return new GetAudio(d.gateway, d.resolver).execute(required('--project'), id, get('--env-file'));
+      return new SearchAudio(d.gateway, d.resolver).execute(required('--project'), get('--type') ?? 'music', get('--query'), get('--limit') === undefined ? undefined : Number(get('--limit')), get('--env-file'));
+    }
+    case 'like': {
+      // `--unlike` quita el like; `--media` y `--comment` son excluyentes.
+      return new SetLike(d.gateway, d.resolver).execute(required('--project'), get('--media'), get('--comment'), !has('--unlike'), get('--env-file'));
+    }
+    case 'collaboration': {
+      const project = required('--project');
+      const limit = get('--limit') === undefined ? undefined : Number(get('--limit'));
+      const collaborators = get('--collaborators');
+      if (collaborators !== undefined) return new ListCollaborators(d.gateway, d.resolver).execute(project, collaborators, get('--env-file'));
+      const accept = get('--accept');
+      if (accept !== undefined) return new RespondToCollaborationInvite(d.gateway, d.resolver).execute(project, accept, true, get('--env-file'));
+      const reject = get('--reject');
+      if (reject !== undefined) return new RespondToCollaborationInvite(d.gateway, d.resolver).execute(project, reject, false, get('--env-file'));
+      if (has('--media')) return new ListCollaborativeMedia(d.gateway, d.resolver).execute(project, get('--env-file'), limit);
+      if (has('--invites')) return new ListCollaborationInvites(d.gateway, d.resolver).execute(project, get('--env-file'), limit);
+      throw new PublicationError('collaboration needs --invites, --accept <media>, --reject <media>, --media or --collaborators <media>', { code: 'INVALID_REQUEST', retryable: false, status: 2 });
+    }
     case 'sweep': return new SweepStaging(d.staging).execute(Number(process.env.IG_STAGING_TTL_HOURS ?? 24) * 60 * 60 * 1000);
-    default: throw new PublicationError('Usage: publish|check|quota|media|discover|comments|delete-media|stories|replies|tags|mentions|hashtag|insights|active-hours|audio|sweep', { code: 'INVALID_REQUEST', retryable: false, status: 2 });
+    default: throw new PublicationError('Usage: publish|check|quota|media|discover|comments|delete-media|stories|replies|tags|mentions|hashtag|insights|active-hours|live-media|audio|like|collaboration|sweep', { code: 'INVALID_REQUEST', retryable: false, status: 2 });
   }
 }
 

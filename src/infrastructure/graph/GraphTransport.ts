@@ -13,6 +13,39 @@ export interface GraphResponse {
   followers_count?: number;
   biography?: string;
   website?: string;
+  // Pieza (`GET /{ig-media-id}`) y sus hijos.
+  caption?: string;
+  media_type?: string;
+  media_product_type?: string;
+  media_url?: string;
+  thumbnail_url?: string;
+  permalink?: string;
+  shortcode?: string;
+  timestamp?: string;
+  like_count?: number;
+  comments_count?: number;
+  total_like_count?: number;
+  total_comments_count?: number;
+  alt_text?: string;
+  is_comment_enabled?: boolean;
+  // Colaboradores (`GET /{ig-media-id}/collaborators`).
+  invite_status?: string;
+  // Invitaciones de colaboración (`collaboration_invites`).
+  media_owner_username?: string;
+  // Audio por id (`GET /{ig-audio-id}`): este endpoint llama `_url` al cover.
+  audio_id?: string;
+  title?: string;
+  display_artist?: string;
+  ig_username?: string;
+  audio_type?: string;
+  duration_in_ms?: number;
+  download_url?: string;
+  on_platform_audio_preview_link?: string;
+  cover_artwork_thumbnail_url?: string;
+  cover_artwork_thumbnail_uri?: string;
+  is_ads_eligible?: boolean;
+  /** Insights con desglose: `total_value.breakdowns[]` (typed en GraphInsights). */
+  total_value?: Record<string, unknown>;
   status_code?: string;
   /** Con `status_code` en `ERROR`, Meta pone aquí el subcódigo del fallo. */
   status?: string | number;

@@ -2,8 +2,12 @@ import type { Account } from './Account.js';
 import type { OnlineFollowersDay } from './ActiveHours.js';
 import type { AudioTrack, AudioType } from './Audio.js';
 import type { Caption } from './Caption.js';
+import type { CollaborationInvite, CollaborationInviteAnswer, CollaborativeMedia, Collaborator } from './Collaboration.js';
 import type { Hashtag, HashtagFeed, HashtagMedia } from './Hashtags.js';
+import type { InsightsQuery } from './Insights.js';
+import type { LikeResult, LikeTarget } from './Likes.js';
 import type { MediaItem, MediaType, UserTag } from './MediaItem.js';
+import type { LiveMedia, MediaChild, MediaDetail } from './MediaDetail.js';
 import type { MentionedComment, MentionedMedia } from './Mentions.js';
 import type { Publication } from './Publication.js';
 import type { Quota } from './Quota.js';
@@ -42,6 +46,11 @@ export interface Comment {
 export interface Insight {
   name: string;
   values: readonly { value: number; endTime?: string }[];
+  /** Solo con `breakdown`: los resultados llegan partidos por dimensión. */
+  breakdown?: {
+    dimensionKeys: readonly string[];
+    results: readonly { dimensionValues: readonly string[]; value: number }[];
+  };
 }
 
 /** Pieza publicada en la cuenta, tal y como la devuelve la Graph API. */
@@ -142,7 +151,26 @@ export interface InstagramGatewayPort {
   /** Hashtags que ocupan plaza del límite de 30 en la ventana de 7 días. */
   listRecentlySearchedHashtags(account: Account, limit?: number): Promise<readonly Hashtag[]>;
   publishStory(request: PublishRequest): Promise<Publication>;
-  getInsights(account: Account, mediaId?: string): Promise<readonly Insight[]>;
+  /** Insights de una pieza (con `mediaId`) o de la cuenta. Sin consulta, las métricas de siempre. */
+  getInsights(account: Account, mediaId?: string, query?: InsightsQuery): Promise<readonly Insight[]>;
+  /** Pieza por su id, con `mediaProductType` y sus contadores. */
+  getMedia(account: Account, mediaId: string): Promise<MediaDetail>;
+  /** Hijos de un carrusel, sin permalink ni insights (Meta no los da en hijos). */
+  listMediaChildren(account: Account, mediaId: string): Promise<readonly MediaChild[]>;
+  /** Directos en emisión en este momento. */
+  listLiveMedia(account: Account, limit?: number): Promise<readonly LiveMedia[]>;
+  /** Metadatos de un audio de la biblioteca de Meta por id (`GET /{ig-audio-id}`). */
+  getAudio(account: Account, audioId: string): Promise<AudioTrack>;
+  /** Invitaciones de colaboración pendientes. */
+  listCollaborationInvites(account: Account, limit?: number): Promise<readonly CollaborationInvite[]>;
+  /** Acepta o rechaza una invitación; Meta responde `success`. */
+  respondToCollaborationInvite(account: Account, mediaId: string, accept: boolean): Promise<CollaborationInviteAnswer>;
+  /** Piezas en las que esta cuenta aparece como colaboradora. */
+  listCollaborativeMedia(account: Account, limit?: number): Promise<readonly CollaborativeMedia[]>;
+  /** Colaboradores de una pieza y el estado de su invitación. */
+  listCollaborators(account: Account, mediaId: string): Promise<readonly Collaborator[]>;
+  /** Da o quita un like a una pieza o a un comentario. Escritura real e irreversible desde la app de la otra cuenta. */
+  setLike(account: Account, target: LikeTarget, liked: boolean): Promise<LikeResult>;
   /** Seguidores en línea por hora de los últimos días (`online_followers`). */
   getOnlineFollowers(account: Account): Promise<readonly OnlineFollowersDay[]>;
   /** Piezas ya publicadas en la cuenta, con su permalink canónico. */

@@ -14,11 +14,18 @@ server for agents.
 
 - Publishes photo, carousel (2–10), reel and story.
 - Reads the account, the publishing quota, the media list and the insights of a
-  single post.
+  single post, of the account, or a custom set of documented metrics with a
+  period and a breakdown.
+- Reads one piece in detail (`mediaProductType`, `likeCount`,
+  `commentsCount`, totals), the children of a carousel and the lives on air.
 - Tells you when the account's followers are online: the average per hour over
   the last 30 days, in the time zone you ask for.
-- Searches Instagram's audio library (Meta's music or original sounds) and
-  attaches a track to a reel when publishing it.
+- Searches Instagram's audio library (Meta's music or original sounds), reads
+  one audio by its id, and attaches a track to a reel when publishing it.
+- Collaborates: lists pending collaboration invites, accepts or declines them,
+  lists the pieces where the account is a collaborator and the collaborators of
+  a piece.
+- Likes and unlikes a piece or a comment (needs Meta's engagement permission).
 - Lists, replies to, hides, unhides and deletes comments; opens or closes the
   comments of a post.
 - Lists the active stories (24 h) and the replies of a comment, and replies to
@@ -59,8 +66,15 @@ The server exposes one tool, `instagram`, with `action` plus `params`:
 | `check` | read | Resolves the project's account and reports counters plus Meta call stats. |
 | `quota` | read | Publishing quota used, total and remaining. |
 | `media` | read | Recent posts with their canonical permalinks. |
+| `media_detail` | read | One piece: type, product type, counters, totals and caption. |
+| `media_children` | read | Children of a carousel, in Meta's order. |
+| `live_media` | read | Lives on air right now (no history). |
+| `media_collaborators` | read | Who collaborates in a piece and the state of their invite. |
+| `collaboration_invites` | read | Pending collaboration invites. |
+| `collaborative_media` | read | Pieces where this account is a collaborator. |
 | `audio` | read | Instagram audio library: Meta's music or original sounds, with the ids to attach to a reel. |
-| `insights` | read | Metrics of one post (`media_id`). |
+| `audio_asset` | read | Metadata of one audio by its id. |
+| `insights` | read | Metrics of one post (`media_id`) or of the account (no `media_id`); optional `metrics`, `period`, `breakdown`, `metric_type` and `timeframe`. |
 | `active_hours` | read | Average followers online per hour (last 30 days) in the requested `timezone`. |
 | `comments` | read | Comments of one post. |
 | `replies` | read | Replies of one comment. |
@@ -79,6 +93,9 @@ The server exposes one tool, `instagram`, with `action` plus `params`:
 | `reply_comment` | write | Posts a comment on a post. |
 | `reply_to_comment` | write | Replies to one comment (`/replies`). |
 | `reply_to_mention` | write | Comments on a mention, in the post or in the comment (`/mentions`). |
+| `respond_collaboration_invite` | write | Accepts (`accept: true`) or declines a collaboration invite. |
+| `like` | write | Likes a piece or a comment. |
+| `unlike` | write | Removes the like from a piece or a comment. |
 | `hide_comment` | write | Hides a comment. |
 | `unhide_comment` | write | Makes a hidden comment visible again. |
 | `delete_comment` | write | Deletes a comment. Irreversible. |
@@ -391,7 +408,25 @@ page). Meta's `mediaUrl`/`thumbnailUrl` expire, so whoever uses them has to
 download the images; `VIDEO` items carry `thumbnailUrl` instead of `mediaUrl`. A
 personal or nonexistent target gives `NOT_FOUND`. The same is available over
 HTTP as `GET /v1/discovery/:username?project=…&limit=…` and the metrics of one
-post as `GET /v1/media/:id/insights?project=…`.
+post as `GET /v1/media/:id/insights?project=…` (its defaults do not change).
+
+Insights accept an optional query on both scopes: `metrics` (comma separated),
+`period`, `breakdown`, `metric_type` and `timeframe`. The gateway validates them
+against the table Meta documents for that scope and `mediaProductType` before
+calling: a piece only accepts `lifetime`, and a breakdown needs
+`metric_type=total_value` on the account. A piece with `metrics` costs one extra
+call to learn its type; the default path does not pay it.
+
+```bash
+node dist/cli/index.js insights --project /path/to/project --media 1789 \
+  --metrics reach,saved --period lifetime --json
+node dist/cli/index.js insights --project /path/to/project \
+  --metrics follower_demographics --period lifetime --breakdown age \
+  --metric-type total_value --timeframe this_month --json
+```
+
+Over HTTP the account scope is `GET /v1/account/insights?project=…` with the
+same query names (`metric_type` with an underscore).
 
 When followers are online (Meta's `online_followers` metric):
 
@@ -410,7 +445,34 @@ Over HTTP: `GET /v1/audio?project=…&audio_type=music&search_query=…&limit=�
 (sounds taken from existing reels); without `search_query` Meta returns what is
 trending. Each result carries the `audioId`, the title, the artist or account,
 the duration and a preview link. Pass that `audioId` (with `audioVolume` and
-`videoVolume` if the mix needs it) when publishing a reel.
+`videoVolume` if the mix needs it) when publishing a reel. One audio by id:
+`node dist/cli/index.js audio --project … --id 403060247990261` or
+`GET /v1/audio/:id?project=…`; it is read-only and attaches nothing.
+
+Collaboration, likes and piece detail:
+
+```bash
+node dist/cli/index.js collaboration --project /path/to/project --invites --json
+node dist/cli/index.js collaboration --project /path/to/project --accept 1789 --json
+node dist/cli/index.js collaboration --project /path/to/project --media --json
+node dist/cli/index.js collaboration --project /path/to/project --collaborators 1789 --json
+node dist/cli/index.js like --project /path/to/project --media 1789 --json
+node dist/cli/index.js like --project /path/to/project --comment 1790 --unlike --json
+node dist/cli/index.js media --project /path/to/project --id 1789 --json
+node dist/cli/index.js media --project /path/to/project --id 1789 --children --json
+node dist/cli/index.js live-media --project /path/to/project --json
+```
+
+The same over HTTP: `GET`/`POST /v1/collaboration/invites` (the `POST` takes
+`mediaId` and `accept`), `GET /v1/collaboration/media`,
+`GET /v1/media/:id`, `GET /v1/media/:id/children`,
+`GET /v1/media/:id/collaborators`, `GET /v1/live-media` and
+`POST`/`DELETE /v1/likes` (`mediaId` or `commentId`, never both). Liking needs
+`instagram_manage_engagement`; without it Meta answers `PERMISSION` and the
+gateway does not retry. Meta caps likes at 50 requests every 5 s (one-hour
+block) and collaboration answers at 50 per day. A carousel is deleted whole by
+the container id, never by a child, and children have no permalink or insights
+of their own.
 
 Deleting a piece (irreversible), listing stories and handling the replies of a
 comment:

@@ -1,5 +1,5 @@
 import express, { type Request, type Response, type NextFunction } from 'express';
-import { CheckAccount, DeleteMedia, DiscoverAccount, GetActiveHours, GetHashtag, GetInsights, GetMentionedComment, GetMentionedMedia, GetQuota, ListHashtagMedia, ListMedia, ListRecentlySearchedHashtags, ListReplies, ListStories, ListTags, ModerateComment, PublishMedia, PublishStory, ReplyToComment, ReplyToMention, SearchAudio, SearchHashtag } from '../application/index.js';
+import { CheckAccount, DeleteMedia, DiscoverAccount, GetActiveHours, GetAudio, GetHashtag, GetInsights, GetMedia, GetMentionedComment, GetMentionedMedia, GetQuota, ListCollaborationInvites, ListCollaborativeMedia, ListCollaborators, ListHashtagMedia, ListLiveMedia, ListMedia, ListMediaChildren, ListRecentlySearchedHashtags, ListReplies, ListStories, ListTags, ModerateComment, PublishMedia, PublishStory, ReplyToComment, ReplyToMention, RespondToCollaborationInvite, SearchAudio, SearchHashtag, SetLike } from '../application/index.js';
 import type { MediaInput, InstagramGatewayPort, MediaStagingPort, AccountResolverPort, PublicationLogPort, HashtagFeed } from '../domain/index.js';
 import { PublicationError } from '../domain/PublicationError.js';
 import { toPublicAccount } from '../domain/Account.js';
@@ -148,9 +148,81 @@ export function createApp(dependencies: HttpDependencies) {
     pathString(request.params.id),
     queryString(request.query.envFile),
   )));
+  // Detalle de la pieza: va antes del resto de rutas `/v1/media/:id/*` por claridad,
+  // no porque se pisen (Express compara la ruta entera).
+  app.get('/v1/media/:id', asyncRoute(async (request) => new GetMedia(dependencies.gateway, dependencies.resolver).execute(
+    requiredProject(request),
+    pathString(request.params.id),
+    queryString(request.query.envFile),
+  )));
+  app.get('/v1/media/:id/children', asyncRoute(async (request) => new ListMediaChildren(dependencies.gateway, dependencies.resolver).execute(
+    requiredProject(request),
+    pathString(request.params.id),
+    queryString(request.query.envFile),
+  )));
+  app.get('/v1/media/:id/collaborators', asyncRoute(async (request) => new ListCollaborators(dependencies.gateway, dependencies.resolver).execute(
+    requiredProject(request),
+    pathString(request.params.id),
+    queryString(request.query.envFile),
+  )));
   app.get('/v1/media/:id/insights', asyncRoute(async (request) => new GetInsights(dependencies.gateway, dependencies.resolver).execute(
     requiredProject(request),
     pathString(request.params.id),
+    queryString(request.query.envFile),
+    insightsInput(request.query),
+  )));
+  // Insights de la cuenta: sin `media_id` el caso de uso va al nodo de la cuenta.
+  app.get('/v1/account/insights', asyncRoute(async (request) => new GetInsights(dependencies.gateway, dependencies.resolver).execute(
+    requiredProject(request),
+    undefined,
+    queryString(request.query.envFile),
+    insightsInput(request.query),
+  )));
+  app.get('/v1/live-media', asyncRoute(async (request) => new ListLiveMedia(dependencies.gateway, dependencies.resolver).execute(
+    requiredProject(request),
+    queryString(request.query.envFile),
+    queryString(request.query.limit) === undefined ? undefined : Number(queryString(request.query.limit)),
+  )));
+  app.get('/v1/audio/:id', asyncRoute(async (request) => new GetAudio(dependencies.gateway, dependencies.resolver).execute(
+    requiredProject(request),
+    pathString(request.params.id),
+    queryString(request.query.envFile),
+  )));
+  app.get('/v1/collaboration/invites', asyncRoute(async (request) => new ListCollaborationInvites(dependencies.gateway, dependencies.resolver).execute(
+    requiredProject(request),
+    queryString(request.query.envFile),
+    queryString(request.query.limit) === undefined ? undefined : Number(queryString(request.query.limit)),
+  )));
+  app.post('/v1/collaboration/invites', asyncRoute(async (request) => {
+    const body = request.body as { project?: string; mediaId?: string; accept?: unknown; envFile?: string };
+    if (typeof body.accept !== 'boolean') throw new PublicationError('accept must be true or false', { code: 'INVALID_REQUEST', retryable: false, status: 400 });
+    return new RespondToCollaborationInvite(dependencies.gateway, dependencies.resolver).execute(
+      requiredProject(request),
+      queryString(body.mediaId) ?? '',
+      body.accept,
+      queryString(body.envFile),
+    );
+  }));
+  app.get('/v1/collaboration/media', asyncRoute(async (request) => new ListCollaborativeMedia(dependencies.gateway, dependencies.resolver).execute(
+    requiredProject(request),
+    queryString(request.query.envFile),
+    queryString(request.query.limit) === undefined ? undefined : Number(queryString(request.query.limit)),
+  )));
+  app.post('/v1/likes', asyncRoute(async (request) => {
+    const body = request.body as { project?: string; mediaId?: string; commentId?: string; envFile?: string };
+    return new SetLike(dependencies.gateway, dependencies.resolver).execute(
+      requiredProject(request),
+      queryString(body.mediaId),
+      queryString(body.commentId),
+      true,
+      queryString(body.envFile),
+    );
+  }));
+  app.delete('/v1/likes', asyncRoute(async (request) => new SetLike(dependencies.gateway, dependencies.resolver).execute(
+    requiredProject(request),
+    queryString(request.query.mediaId),
+    queryString(request.query.commentId),
+    false,
     queryString(request.query.envFile),
   )));
   app.get('/v1/media/:id/comments', asyncRoute(async (request) => new ModerateComment(dependencies.gateway, dependencies.resolver).execute(requiredProject(request), pathString(request.params.id), 'list')));
@@ -195,6 +267,20 @@ function rateLimit(request: Request, response: Response, next: NextFunction, ent
 function asyncRoute(handler: (request: Request) => Promise<unknown>, successStatus = 200) { return (request: Request, response: Response, next: NextFunction) => { void handler(request).then((result) => response.status(successStatus).json(result)).catch(next); }; }
 function requiredProject(request: Request): string { const project = (request.body?.project ?? request.query.project) as unknown; if (typeof project !== 'string' || !project) throw new PublicationError('project is required', { code: 'INVALID_REQUEST', retryable: false, status: 400 }); return project; }
 function queryString(value: unknown): string | undefined { return typeof value === 'string' ? value : undefined; }
+/** Consulta de insights tal y como llega en la query: todo opcional, sin nada el contrato de siempre. */
+function insightsInput(source: Record<string, unknown>): { metrics?: string; period?: string; breakdown?: string; metricType?: 'time_series' | 'total_value'; timeframe?: string } {
+  const metricType = queryString(source.metric_type);
+  if (metricType !== undefined && metricType !== 'time_series' && metricType !== 'total_value') {
+    throw new PublicationError('metric_type must be time_series or total_value', { code: 'INVALID_REQUEST', retryable: false, status: 400 });
+  }
+  return {
+    ...(queryString(source.metrics) === undefined ? {} : { metrics: queryString(source.metrics) as string }),
+    ...(queryString(source.period) === undefined ? {} : { period: queryString(source.period) as string }),
+    ...(queryString(source.breakdown) === undefined ? {} : { breakdown: queryString(source.breakdown) as string }),
+    ...(metricType === undefined ? {} : { metricType }),
+    ...(queryString(source.timeframe) === undefined ? {} : { timeframe: queryString(source.timeframe) as string }),
+  };
+}
 function pathString(value: string | string[] | undefined): string { return Array.isArray(value) ? value[0] ?? '' : value ?? ''; }
 /** Milisegundos desde que el middleware de medidas marcó la petición. */
 function elapsedMs(response: Response): number {

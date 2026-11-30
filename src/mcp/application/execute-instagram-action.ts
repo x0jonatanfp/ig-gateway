@@ -15,6 +15,14 @@ import { discoverAccount } from "./discover-account.js";
 import { getActiveHours } from "./get-active-hours.js";
 import { getInsights } from "./get-insights.js";
 import { getQuota } from "./get-quota.js";
+import {
+  listCollaborationInvites,
+  listCollaborativeMedia,
+  listCollaborators,
+  respondCollaborationInvite,
+} from "./collaboration.js";
+import { like, unlike } from "./likes.js";
+import { liveMedia, mediaChildren, mediaDetail } from "./media-detail.js";
 import { listStories } from "./list-stories.js";
 import {
   getHashtag,
@@ -44,7 +52,7 @@ import { fail } from "./outcome.js";
 import { publicationStatus } from "./publication-status.js";
 import { publishPreview } from "./publish-preview.js";
 import { publish } from "./publish.js";
-import { searchAudio } from "./search-audio.js";
+import { audioAsset, searchAudio } from "./search-audio.js";
 
 type UseCase = (
   deps: UseCaseDeps,
@@ -55,7 +63,14 @@ const USE_CASES: Record<string, UseCase> = {
   check: checkAccount,
   quota: getQuota,
   media: listMedia,
+  media_detail: mediaDetail,
+  media_children: mediaChildren,
+  live_media: liveMedia,
+  media_collaborators: listCollaborators,
+  collaboration_invites: listCollaborationInvites,
+  collaborative_media: listCollaborativeMedia,
   audio: searchAudio,
+  audio_asset: audioAsset,
   insights: getInsights,
   active_hours: getActiveHours,
   comments: listComments,
@@ -65,6 +80,9 @@ const USE_CASES: Record<string, UseCase> = {
   mentioned_media: getMentionedMedia,
   mentioned_comment: getMentionedComment,
   reply_to_mention: replyToMention,
+  respond_collaboration_invite: respondCollaborationInvite,
+  like,
+  unlike,
   hashtag_search: searchHashtag,
   hashtag: getHashtag,
   hashtag_media: listHashtagMedia,

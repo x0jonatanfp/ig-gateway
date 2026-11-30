@@ -7,12 +7,21 @@ import type { Comment, DeletedMedia, DiscoveredAccount, DiscoveredMedia, Insight
 import type { OnlineFollowersDay } from '../../domain/ActiveHours.js';
 import { DEFAULT_AUDIO_LIMIT, MAX_AUDIO_LIMIT, validateAudioVolume, type AudioTrack, type AudioType } from '../../domain/Audio.js';
 import { containerFailureDetail, containerFailureSubcode } from '../../domain/ContainerStatus.js';
+import type { CollaborationInvite, CollaborationInviteAnswer, CollaborativeMedia, Collaborator } from '../../domain/Collaboration.js';
+import type { InsightsQuery } from '../../domain/Insights.js';
+import type { LikeResult, LikeTarget } from '../../domain/Likes.js';
+import type { LiveMedia, MediaChild, MediaDetail } from '../../domain/MediaDetail.js';
 import type { Hashtag, HashtagFeed, HashtagMedia } from '../../domain/Hashtags.js';
 import type { MentionedComment, MentionedMedia } from '../../domain/Mentions.js';
 import { appLogger } from '../logging/Logger.js';
 import { GraphTransport, type GraphRequest, type GraphResponse, type RequestMethod } from './GraphTransport.js';
 import { getMentionedComment as fetchMentionedComment, getMentionedMedia as fetchMentionedMedia, listTags as fetchTags, replyToMention as postMentionReply } from './GraphMentions.js';
 import { getHashtag as fetchHashtag, listHashtagMedia as fetchHashtagMedia, listRecentlySearchedHashtags as fetchRecentlySearchedHashtags, searchHashtag as fetchHashtagId } from './GraphHashtags.js';
+import { listCollaborationInvites as fetchCollaborationInvites, listCollaborativeMedia as fetchCollaborativeMedia, listCollaborators as fetchCollaborators, respondToCollaborationInvite as answerCollaborationInvite } from './GraphCollaboration.js';
+import { setLike as sendLike } from './GraphLikes.js';
+import { getAudio as fetchAudio } from './GraphAudio.js';
+import { getInsights as fetchInsights } from './GraphInsights.js';
+import { getMedia as fetchMedia, listLiveMedia as fetchLiveMedia, listMediaChildren as fetchMediaChildren } from './GraphMedia.js';
 
 export interface GraphClientOptions {
   version?: string;
@@ -410,19 +419,48 @@ export class GraphClient implements InstagramGatewayPort {
     return fetchRecentlySearchedHashtags(this.graph, account, limit);
   }
 
-  async getInsights(account: Account, mediaId?: string): Promise<readonly Insight[]> {
-    // Insights de una pieza: sin `period`. De la cuenta: `period` es obligatorio y
-    // los totales del día llevan metric_type=total_value.
-    const response = mediaId
-      ? await this.request<GraphResponse>(account, `/${mediaId}/insights`, { metric: 'comments,likes,reach,views,total_interactions' })
-      : await this.request<GraphResponse>(account, `/${account.id}/insights`, { metric: 'reach,profile_views', period: 'day', metric_type: 'total_value' });
-    return (response.data ?? []).map((entry) => {
-      const totals = entry.total_value as { value?: number } | undefined;
-      const values = Array.isArray(entry.values)
-        ? (entry.values as Array<{ value?: number; end_time?: string }>).map((item) => ({ value: item.value ?? 0, ...(item.end_time === undefined ? {} : { endTime: item.end_time }) }))
-        : totals?.value === undefined ? [] : [{ value: totals.value }];
-      return { name: String(entry.name ?? ''), values };
-    });
+  async getInsights(account: Account, mediaId?: string, query: InsightsQuery = {}): Promise<readonly Insight[]> {
+    // Las métricas y el alcance los decide el caso de uso; aquí solo se llama a Meta.
+    return fetchInsights(this.graph, account, mediaId, query);
+  }
+
+  /** Pieza por id: tipo de producto, permalink y contadores documentados. */
+  async getMedia(account: Account, mediaId: string): Promise<MediaDetail> {
+    return fetchMedia(this.graph, account, mediaId);
+  }
+
+  async listMediaChildren(account: Account, mediaId: string): Promise<readonly MediaChild[]> {
+    return fetchMediaChildren(this.graph, account, mediaId);
+  }
+
+  /** Directos en emisión ahora mismo (Meta no guarda histórico). */
+  async listLiveMedia(account: Account, limit?: number): Promise<readonly LiveMedia[]> {
+    return fetchLiveMedia(this.graph, account, limit);
+  }
+
+  /** Metadatos de un audio de la biblioteca de Meta por su id. */
+  async getAudio(account: Account, audioId: string): Promise<AudioTrack> {
+    return fetchAudio(this.graph, account, audioId);
+  }
+
+  async listCollaborationInvites(account: Account, limit?: number): Promise<readonly CollaborationInvite[]> {
+    return fetchCollaborationInvites(this.graph, account, limit);
+  }
+
+  async respondToCollaborationInvite(account: Account, mediaId: string, accept: boolean): Promise<CollaborationInviteAnswer> {
+    return answerCollaborationInvite(this.graph, account, mediaId, accept);
+  }
+
+  async listCollaborativeMedia(account: Account, limit?: number): Promise<readonly CollaborativeMedia[]> {
+    return fetchCollaborativeMedia(this.graph, account, limit);
+  }
+
+  async listCollaborators(account: Account, mediaId: string): Promise<readonly Collaborator[]> {
+    return fetchCollaborators(this.graph, account, mediaId);
+  }
+
+  async setLike(account: Account, target: LikeTarget, liked: boolean): Promise<LikeResult> {
+    return sendLike(this.graph, account, target, liked);
   }
 
   /**

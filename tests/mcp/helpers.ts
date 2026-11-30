@@ -189,6 +189,88 @@ export function createFakeGateway() {
       { id: "17841563734020526" },
       { id: "17841563734020527" },
     ]),
+    getMedia: vi.fn(async () => ({
+      id: "20000000000000002",
+      mediaType: "CAROUSEL_ALBUM",
+      mediaProductType: "FEED",
+      permalink: "https://www.instagram.com/p/EXAMPLE/",
+      caption: "La próxima foto de este feed puede ser la tuya.",
+      timestamp: "2026-11-09T14:37:35+0000",
+      username: "example_studio",
+      likeCount: 12,
+      commentsCount: 3,
+      isCommentEnabled: true,
+    })),
+    listMediaChildren: vi.fn(async () => [
+      {
+        id: "21000000000000001",
+        mediaType: "IMAGE",
+        mediaUrl: "https://cdn.example/child-1.jpg",
+      },
+      {
+        id: "21000000000000002",
+        mediaType: "VIDEO",
+        mediaUrl: "https://cdn.example/child-2.mp4",
+      },
+    ]),
+    listLiveMedia: vi.fn(async () => [
+      {
+        id: "70000000000000007",
+        mediaType: "VIDEO",
+        mediaProductType: "LIVE",
+        permalink: "https://www.instagram.com/example_studio/live/",
+      },
+    ]),
+    getAudioAsset: vi.fn(async () => ({
+      audioId: "403060247990261",
+      title: "Example Song",
+      displayArtist: "Example Artist",
+      audioType: "music",
+      durationMs: 153_760,
+      previewUrl: "https://www.instagram.com/reels/audio/403060247990261/",
+    })),
+    listCollaborationInvites: vi.fn(async () => [
+      {
+        mediaId: "30000000000000003",
+        mediaOwnerUsername: "example_brand",
+        caption: "Colabora con nosotros",
+      },
+    ]),
+    respondToCollaborationInvite: vi.fn(
+      async (_project: string, mediaId: string, accept: boolean) => ({
+        mediaId,
+        accepted: accept,
+        success: true,
+      }),
+    ),
+    listCollaborativeMedia: vi.fn(async () => [
+      {
+        id: "31000000000000003",
+        permalink: "https://www.instagram.com/p/COLLAB/",
+        caption: "Colaboración",
+        mediaType: "IMAGE",
+        username: "example_brand",
+        timestamp: "2026-11-20T10:00:00+0000",
+        likeCount: 90,
+        commentsCount: 4,
+      },
+    ]),
+    listCollaborators: vi.fn(async () => [
+      { id: "32000000000000001", username: "example_studio", inviteStatus: "Accepted" },
+      { id: "32000000000000002", username: "example_brand", inviteStatus: "Pending" },
+    ]),
+    setLike: vi.fn(
+      async (
+        _project: string,
+        target: { mediaId?: string; commentId?: string },
+        liked: boolean,
+      ) => ({
+        target: target.commentId === undefined ? "media" : "comment",
+        id: target.commentId ?? target.mediaId ?? "",
+        liked,
+        success: true,
+      }),
+    ),
     publish: vi.fn(async (input: { dryRun: boolean; type: string }) => ({
       id: input.dryRun ? "dry-run-1794236399481" : "publication-1797",
       status: input.dryRun ? "created" : "published",

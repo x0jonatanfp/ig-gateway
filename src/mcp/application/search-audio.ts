@@ -4,6 +4,31 @@ import type { UseCaseDeps } from "./context.js";
 import { formatSeconds, num, shorten, str } from "./fields.js";
 import { fail, ok } from "./outcome.js";
 
+/** Metadatos de un audio concreto por su id (GET /v1/audio/:id). */
+export async function audioAsset(
+  deps: UseCaseDeps,
+  params: Record<string, unknown>,
+): Promise<ToolOutcome> {
+  const resolved = resolveProject(params, deps.defaultProject);
+  if (!resolved.ok) return resolved.outcome;
+  const audioId = str(params, "audio_id");
+  if (!audioId) return fail("audio_id es obligatorio.");
+  const track = await deps.gateway.getAudioAsset(resolved.project, audioId);
+  const facts = [
+    track.audioType ?? "tipo desconocido",
+    track.displayArtist ?? (track.username ? `@${track.username}` : undefined),
+    track.durationMs === undefined
+      ? undefined
+      : formatSeconds(Math.round(track.durationMs / 1000)),
+  ].filter(Boolean);
+  return ok(
+    `Audio ${track.audioId}: ${track.title ? shorten(track.title, 80) : "sin título"}` +
+      (facts.length === 0 ? "" : ` · ${facts.join(" · ")}`) +
+      (track.previewUrl === undefined ? "" : `\nPrevisualización: ${track.previewUrl}`) +
+      "\nNo adjunta nada: para usarlo, publish_preview con type=reel y audio_id.",
+  );
+}
+
 const AUDIO_TYPES = ["music", "original_sound"] as const;
 const DEFAULT_LIMIT = 25;
 const MAX_LIMIT = 50;

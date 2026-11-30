@@ -15,11 +15,18 @@ un servidor MCP para agentes.
 
 - Publica foto, carrusel (2–10), reel e historia.
 - Lee la cuenta, la cuota de publicación, la lista de piezas y los insights de
-  una pieza.
+  una pieza, de la cuenta, o de un conjunto concreto de métricas documentadas
+  con su periodo y su desglose.
+- Lee una pieza en detalle (`mediaProductType`, `likeCount`, `commentsCount`,
+  totales), los hijos de un carrusel y los directos en emisión.
 - Dice a qué horas están en línea los seguidores de la cuenta: media por hora de
   los últimos 30 días, en la zona horaria que pidas.
 - Busca en la biblioteca de audio de Instagram (música de Meta o sonidos
-  originales) y adjunta una pista al publicar un reel.
+  originales), lee un audio por su id y adjunta una pista al publicar un reel.
+- Colabora: lista las invitaciones pendientes, las acepta o rechaza, lista las
+  piezas en las que la cuenta es colaboradora y los colaboradores de una pieza.
+- Da y quita likes a una pieza o a un comentario (necesita el permiso de
+  interacción de Meta).
 - Lista, responde, oculta, vuelve a mostrar y borra comentarios; abre o cierra
   los de una pieza.
 - Lista las historias activas (24 h) y las respuestas de un comentario, y
@@ -60,8 +67,15 @@ El servidor expone una única tool, `instagram`, con `action` más `params`:
 | `check` | lectura | Resuelve la cuenta del proyecto e informa de contadores y llamadas a Meta. |
 | `quota` | lectura | Cuota de publicación usada, total y restante. |
 | `media` | lectura | Últimas piezas con sus permalinks canónicos. |
+| `media_detail` | lectura | Una pieza: tipo, tipo de producto, contadores, totales y caption. |
+| `media_children` | lectura | Hijos de un carrusel, en el orden de Meta. |
+| `live_media` | lectura | Directos en emisión ahora mismo (sin histórico). |
+| `media_collaborators` | lectura | Quién colabora en una pieza y en qué estado está su invitación. |
+| `collaboration_invites` | lectura | Invitaciones de colaboración pendientes. |
+| `collaborative_media` | lectura | Piezas en las que esta cuenta es colaboradora. |
 | `audio` | lectura | Biblioteca de audio de Instagram: música de Meta o sonidos originales, con los ids para adjuntar a un reel. |
-| `insights` | lectura | Métricas de una pieza (`media_id`). |
+| `audio_asset` | lectura | Metadatos de un audio por su id. |
+| `insights` | lectura | Métricas de una pieza (`media_id`) o de la cuenta (sin `media_id`); opcionales `metrics`, `period`, `breakdown`, `metric_type` y `timeframe`. |
 | `active_hours` | lectura | Media de seguidores en línea por hora (últimos 30 días) en la `timezone` pedida. |
 | `comments` | lectura | Comentarios de una pieza. |
 | `replies` | lectura | Respuestas de un comentario. |
@@ -80,6 +94,9 @@ El servidor expone una única tool, `instagram`, con `action` más `params`:
 | `reply_comment` | escritura | Comenta en una pieza. |
 | `reply_to_comment` | escritura | Responde a un comentario concreto (`/replies`). |
 | `reply_to_mention` | escritura | Comenta una mención, en la pieza o en el comentario (`/mentions`). |
+| `respond_collaboration_invite` | escritura | Acepta (`accept: true`) o rechaza una invitación de colaboración. |
+| `like` | escritura | Da un like a una pieza o a un comentario. |
+| `unlike` | escritura | Quita el like de una pieza o de un comentario. |
 | `hide_comment` | escritura | Oculta un comentario. |
 | `unhide_comment` | escritura | Vuelve a mostrar un comentario oculto. |
 | `delete_comment` | escritura | Borra un comentario. Irreversible. |
@@ -396,7 +413,26 @@ página). Las `mediaUrl`/`thumbnailUrl` de Meta caducan, así que quien las use
 debe descargar las imágenes; las piezas `VIDEO` traen `thumbnailUrl` y no
 `mediaUrl`. Un objetivo personal o inexistente da `NOT_FOUND`. Lo mismo está
 disponible por HTTP: `GET /v1/discovery/:username?project=…&limit=…` y las
-métricas de una pieza con `GET /v1/media/:id/insights?project=…`.
+métricas de una pieza con `GET /v1/media/:id/insights?project=…` (sus valores
+por defecto no cambian).
+
+Los insights aceptan una consulta opcional en los dos alcances: `metrics`
+(separadas por comas), `period`, `breakdown`, `metric_type` y `timeframe`. El
+gateway las valida contra la tabla que documenta Meta para ese alcance y ese
+`mediaProductType` antes de llamar: una pieza solo admite `lifetime`, y un
+desglose de la cuenta exige `metric_type=total_value`. Una pieza con `metrics`
+cuesta una llamada extra para saber su tipo; el camino por defecto no la paga.
+
+```bash
+node dist/cli/index.js insights --project /ruta/al/proyecto --media 1789 \
+  --metrics reach,saved --period lifetime --json
+node dist/cli/index.js insights --project /ruta/al/proyecto \
+  --metrics follower_demographics --period lifetime --breakdown age \
+  --metric-type total_value --timeframe this_month --json
+```
+
+Por HTTP el alcance de la cuenta es `GET /v1/account/insights?project=…` con los
+mismos nombres de la query (`metric_type` con guion bajo).
 
 Horas activas de los seguidores (métrica `online_followers` de Meta):
 
@@ -415,7 +451,34 @@ Por HTTP: `GET /v1/audio?project=…&audio_type=music&search_query=…&limit=…
 (audios tomados de reels existentes); sin `search_query` Meta devuelve lo que
 está de moda. Cada resultado trae el `audioId`, el título, el artista o la
 cuenta, la duración y un enlace de previsualización. Pasa ese `audioId` (con
-`audioVolume` y `videoVolume` si la mezcla lo necesita) al publicar un reel.
+`audioVolume` y `videoVolume` si la mezcla lo necesita) al publicar un reel. Un
+audio concreto por id: `node dist/cli/index.js audio --project … --id
+403060247990261` o `GET /v1/audio/:id?project=…`; es solo lectura y no adjunta
+nada.
+
+Colaboración, likes y detalle de pieza:
+
+```bash
+node dist/cli/index.js collaboration --project /ruta/al/proyecto --invites --json
+node dist/cli/index.js collaboration --project /ruta/al/proyecto --accept 1789 --json
+node dist/cli/index.js collaboration --project /ruta/al/proyecto --media --json
+node dist/cli/index.js collaboration --project /ruta/al/proyecto --collaborators 1789 --json
+node dist/cli/index.js like --project /ruta/al/proyecto --media 1789 --json
+node dist/cli/index.js like --project /ruta/al/proyecto --comment 1790 --unlike --json
+node dist/cli/index.js media --project /ruta/al/proyecto --id 1789 --json
+node dist/cli/index.js media --project /ruta/al/proyecto --id 1789 --children --json
+node dist/cli/index.js live-media --project /ruta/al/proyecto --json
+```
+
+Lo mismo por HTTP: `GET`/`POST /v1/collaboration/invites` (el `POST` lleva
+`mediaId` y `accept`), `GET /v1/collaboration/media`, `GET /v1/media/:id`,
+`GET /v1/media/:id/children`, `GET /v1/media/:id/collaborators`,
+`GET /v1/live-media` y `POST`/`DELETE /v1/likes` (`mediaId` o `commentId`,
+nunca los dos). Dar like necesita `instagram_manage_engagement`; sin él Meta
+responde `PERMISSION` y el gateway no reintenta. Meta limita los likes a 50
+peticiones cada 5 s (bloqueo de una hora) y las respuestas de colaboración a 50
+al día. Un carrusel se borra entero por el id del contenedor, nunca por un hijo,
+y los hijos no tienen permalink ni insights propios.
 
 Borrar una pieza (irreversible), listar historias y manejar las respuestas de un
 comentario:

@@ -82,6 +82,69 @@ describe("HTTP client routes and bodies", () => {
     );
   });
 
+  it("insights: account scope and the optional query", async () => {
+    const { impl, calls } = fakeFetch({ body: [] });
+    const gateway = createHttpIgGateway(config, { fetchImpl: impl });
+    await gateway.getInsights("/p");
+    await gateway.getInsights("/p", "1797", {
+      metrics: "reach,navigation",
+      period: "lifetime",
+      breakdown: "story_navigation_action_type",
+      metricType: "total_value",
+      timeframe: "this_month",
+    });
+    expect(calls.map((entry) => entry.url)).toEqual([
+      "http://127.0.0.1:4005/v1/account/insights?project=%2Fp",
+      "http://127.0.0.1:4005/v1/media/1797/insights?project=%2Fp&metrics=reach%2Cnavigation&period=lifetime&breakdown=story_navigation_action_type&metric_type=total_value&timeframe=this_month",
+    ]);
+  });
+
+  it("media detail, children, collaborators, live media and audio by id", async () => {
+    const { impl, calls } = fakeFetch({ body: [] });
+    const gateway = createHttpIgGateway(config, { fetchImpl: impl });
+    await gateway.getMedia("/p", "1797");
+    await gateway.listMediaChildren("/p", "1797");
+    await gateway.listCollaborators("/p", "1797");
+    await gateway.listLiveMedia("/p", 5);
+    await gateway.getAudioAsset("/p", "4030");
+    await gateway.listCollaborationInvites("/p", 10);
+    await gateway.listCollaborativeMedia("/p");
+    expect(calls.map((entry) => entry.url)).toEqual([
+      "http://127.0.0.1:4005/v1/media/1797?project=%2Fp",
+      "http://127.0.0.1:4005/v1/media/1797/children?project=%2Fp",
+      "http://127.0.0.1:4005/v1/media/1797/collaborators?project=%2Fp",
+      "http://127.0.0.1:4005/v1/live-media?project=%2Fp&limit=5",
+      "http://127.0.0.1:4005/v1/audio/4030?project=%2Fp",
+      "http://127.0.0.1:4005/v1/collaboration/invites?project=%2Fp&limit=10",
+      "http://127.0.0.1:4005/v1/collaboration/media?project=%2Fp",
+    ]);
+  });
+
+  it("collaboration answers and likes: POST or DELETE with the target", async () => {
+    const { impl, calls } = fakeFetch({ body: { success: true } });
+    const gateway = createHttpIgGateway(config, { fetchImpl: impl });
+    await gateway.respondToCollaborationInvite("/p", "300", false);
+    await gateway.setLike("/p", { mediaId: "1797" }, true);
+    await gateway.setLike("/p", { commentId: "comment-1" }, false);
+    expect(calls.map((entry) => [entry.url, entry.init.method])).toEqual([
+      ["http://127.0.0.1:4005/v1/collaboration/invites", "POST"],
+      ["http://127.0.0.1:4005/v1/likes", "POST"],
+      [
+        "http://127.0.0.1:4005/v1/likes?project=%2Fp&commentId=comment-1",
+        "DELETE",
+      ],
+    ]);
+    expect(JSON.parse(String(calls[0]?.init.body))).toEqual({
+      project: "/p",
+      mediaId: "300",
+      accept: false,
+    });
+    expect(JSON.parse(String(calls[1]?.init.body))).toEqual({
+      project: "/p",
+      mediaId: "1797",
+    });
+  });
+
   it("active hours: GET /v1/account/active-hours with project and timezone", async () => {
     const { impl, calls } = fakeFetch({ body: { timeZone: "UTC", days: 0, hours: [], peak: [] } });
     const gateway = createHttpIgGateway(config, { fetchImpl: impl });

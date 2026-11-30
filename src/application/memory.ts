@@ -6,6 +6,10 @@ import type { Comment, DeletedMedia, DiscoveredAccount, InstagramGatewayPort, In
 import { PublicationError } from '../domain/PublicationError.js';
 import type { OnlineFollowersDay } from '../domain/ActiveHours.js';
 import type { AudioTrack, AudioType } from '../domain/Audio.js';
+import type { CollaborationInvite, CollaborationInviteAnswer, CollaborativeMedia, Collaborator } from '../domain/Collaboration.js';
+import type { InsightsQuery } from '../domain/Insights.js';
+import type { LikeResult, LikeTarget } from '../domain/Likes.js';
+import type { LiveMedia, MediaChild, MediaDetail } from '../domain/MediaDetail.js';
 import type { Hashtag, HashtagFeed, HashtagMedia } from '../domain/Hashtags.js';
 import type { MentionedComment, MentionedMedia } from '../domain/Mentions.js';
 
@@ -97,7 +101,49 @@ export class MemoryGateway implements InstagramGatewayPort {
     return this.hashtagMedia;
   }
   async listRecentlySearchedHashtags(): Promise<readonly Hashtag[]> { return this.recentlySearched; }
-  async getInsights(): Promise<readonly Insight[]> { return this.insights; }
+  lastInsightsQuery: InsightsQuery | undefined;
+  lastInsightsMediaId: string | undefined;
+  async getInsights(_account?: Account, mediaId?: string, query: InsightsQuery = {}): Promise<readonly Insight[]> {
+    this.lastInsightsMediaId = mediaId;
+    this.lastInsightsQuery = query;
+    return this.insights;
+  }
+  mediaDetail: MediaDetail | undefined;
+  mediaChildren: MediaChild[] = [];
+  liveMedia: LiveMedia[] = [];
+  audioAsset: AudioTrack | undefined;
+  collaborationInvites: CollaborationInvite[] = [];
+  collaborativeMedia: CollaborativeMedia[] = [];
+  collaborators: Collaborator[] = [];
+  inviteAnswers: CollaborationInviteAnswer[] = [];
+  likes: LikeResult[] = [];
+  async getMedia(_account: Account, mediaId: string): Promise<MediaDetail> {
+    return this.mediaDetail ?? { id: mediaId };
+  }
+  async listMediaChildren(): Promise<readonly MediaChild[]> { return this.mediaChildren; }
+  async listLiveMedia(): Promise<readonly LiveMedia[]> { return this.liveMedia; }
+  async getAudio(_account: Account, audioId: string): Promise<AudioTrack> {
+    return this.audioAsset ?? { audioId };
+  }
+  async listCollaborationInvites(): Promise<readonly CollaborationInvite[]> { return this.collaborationInvites; }
+  async respondToCollaborationInvite(_account: Account, mediaId: string, accept: boolean): Promise<CollaborationInviteAnswer> {
+    const answer: CollaborationInviteAnswer = { mediaId, accepted: accept, success: true };
+    this.inviteAnswers.push(answer);
+    return answer;
+  }
+  async listCollaborativeMedia(): Promise<readonly CollaborativeMedia[]> { return this.collaborativeMedia; }
+  async listCollaborators(): Promise<readonly Collaborator[]> { return this.collaborators; }
+  async setLike(_account: Account, target: LikeTarget, liked: boolean): Promise<LikeResult> {
+    const isMedia = 'mediaId' in target;
+    const result: LikeResult = {
+      target: isMedia ? 'media' : 'comment',
+      id: isMedia ? target.mediaId : target.commentId,
+      liked,
+      success: true,
+    };
+    this.likes.push(result);
+    return result;
+  }
   onlineFollowers: OnlineFollowersDay[] = [];
   audio: AudioTrack[] = [];
   lastAudioSearch: { audioType: AudioType; searchQuery: string | undefined; limit: number | undefined } | undefined;

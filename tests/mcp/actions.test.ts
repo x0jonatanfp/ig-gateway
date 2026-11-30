@@ -73,7 +73,193 @@ describe("instagram reads", () => {
     expect(result.text).toContain("Insights de 1797");
     expect(result.text).toContain("reach: 120");
     expect(result.text).toContain("likes: 8 (2026-11-09)");
-    expect(gateway.getInsights).toHaveBeenCalledWith("/proyecto", "1797");
+    // Sin opciones no se manda consulta: el contrato de siempre.
+    expect(gateway.getInsights).toHaveBeenCalledWith("/proyecto", "1797", undefined);
+  });
+
+  it("insights: account scope without media_id and the query as sent", async () => {
+    const gateway = createFakeGateway();
+    const result = await runInstagramAction(makeDeps(gateway), "insights", {
+      metrics: "reach,profile_views",
+      period: "week",
+      metric_type: "time_series",
+    });
+    expect(result.success).toBe(true);
+    expect(gateway.getInsights).toHaveBeenCalledWith("/proyecto", undefined, {
+      metrics: "reach,profile_views",
+      period: "week",
+      metricType: "time_series",
+    });
+    expect(result.text).toContain("Insights de la cuenta");
+  });
+
+  it("insights: rejects a metric_type Meta does not know before calling", async () => {
+    const gateway = createFakeGateway();
+    const result = await runInstagramAction(makeDeps(gateway), "insights", {
+      metric_type: "daily",
+    });
+    expect(result.success).toBe(false);
+    expect(gateway.getInsights).not.toHaveBeenCalled();
+  });
+
+  it("media_detail: counters, product type and caption are shown", async () => {
+    const gateway = createFakeGateway();
+    const result = await runInstagramAction(makeDeps(gateway), "media_detail", {
+      media_id: "20000000000000002",
+    });
+    expect(result.success).toBe(true);
+    expect(result.text).toContain("FEED");
+    expect(result.text).toContain("12 likes");
+    expect(result.text).toContain("comentarios abiertos");
+    expect(gateway.getMedia).toHaveBeenCalledWith("/proyecto", "20000000000000002");
+  });
+
+  it("media_detail: without media_id fails before calling", async () => {
+    const gateway = createFakeGateway();
+    const result = await runInstagramAction(makeDeps(gateway), "media_detail", {});
+    expect(result.success).toBe(false);
+    expect(gateway.getMedia).not.toHaveBeenCalled();
+  });
+
+  it("media_children: numbered children and the carousel warning", async () => {
+    const result = await runInstagramAction(makeDeps(), "media_children", {
+      media_id: "20000000000000002",
+    });
+    expect(result.success).toBe(true);
+    expect(result.text).toContain("1. 21000000000000001");
+    expect(result.text).toContain("no tienen permalink ni insights propios");
+  });
+
+  it("live_media: says so when the account is not live", async () => {
+    const gateway = createFakeGateway();
+    gateway.listLiveMedia.mockResolvedValueOnce([]);
+    const result = await runInstagramAction(makeDeps(gateway), "live_media", {});
+    expect(result.success).toBe(true);
+    expect(result.text).toContain("no está en directo");
+  });
+
+  it("audio_asset: reads one audio by id and does not attach it", async () => {
+    const gateway = createFakeGateway();
+    const result = await runInstagramAction(makeDeps(gateway), "audio_asset", {
+      audio_id: "403060247990261",
+    });
+    expect(result.success).toBe(true);
+    expect(result.text).toContain("Example Song");
+    expect(result.text).toContain("No adjunta nada");
+    expect(gateway.getAudioAsset).toHaveBeenCalledWith("/proyecto", "403060247990261");
+  });
+});
+
+describe("instagram collaboration", () => {
+  it("collaboration_invites: pending invites with owner and accept hint", async () => {
+    const result = await runInstagramAction(makeDeps(), "collaboration_invites", {});
+    expect(result.success).toBe(true);
+    expect(result.text).toContain("@example_brand");
+    expect(result.text).toContain("respond_collaboration_invite");
+  });
+
+  it("collaboration_invites: none pending says so", async () => {
+    const gateway = createFakeGateway();
+    gateway.listCollaborationInvites.mockResolvedValueOnce([]);
+    const result = await runInstagramAction(makeDeps(gateway), "collaboration_invites", {});
+    expect(result.text).toContain("No hay invitaciones");
+  });
+
+  it("respond_collaboration_invite requires confirm and an explicit accept", async () => {
+    const gateway = createFakeGateway();
+    const denied = await runInstagramAction(
+      makeDeps(gateway),
+      "respond_collaboration_invite",
+      { media_id: "30000000000000003", accept: true },
+    );
+    expect(denied.success).toBe(false);
+    expect(gateway.respondToCollaborationInvite).not.toHaveBeenCalled();
+    const missing = await runInstagramAction(
+      makeDeps(gateway),
+      "respond_collaboration_invite",
+      { media_id: "30000000000000003", confirm: true },
+    );
+    expect(missing.success).toBe(false);
+    expect(gateway.respondToCollaborationInvite).not.toHaveBeenCalled();
+  });
+
+  it("respond_collaboration_invite accepts and rejects with confirm", async () => {
+    const gateway = createFakeGateway();
+    const accepted = await runInstagramAction(
+      makeDeps(gateway),
+      "respond_collaboration_invite",
+      { media_id: "30000000000000003", accept: true, confirm: true },
+    );
+    expect(accepted.success).toBe(true);
+    expect(accepted.text).toContain("colaboradora");
+    expect(gateway.respondToCollaborationInvite).toHaveBeenCalledWith(
+      "/proyecto",
+      "30000000000000003",
+      true,
+    );
+  });
+
+  it("collaborative_media: owner, counters and how to answer", async () => {
+    const result = await runInstagramAction(makeDeps(), "collaborative_media", {});
+    expect(result.success).toBe(true);
+    expect(result.text).toContain("@example_brand");
+    expect(result.text).toContain("90 likes");
+  });
+
+  it("media_collaborators: who collaborates and in which state", async () => {
+    const result = await runInstagramAction(makeDeps(), "media_collaborators", {
+      media_id: "31000000000000003",
+    });
+    expect(result.success).toBe(true);
+    expect(result.text).toContain("@example_studio · Accepted");
+    expect(result.text).toContain("@example_brand · Pending");
+  });
+});
+
+describe("instagram likes", () => {
+  it("like and unlike require confirm", async () => {
+    const gateway = createFakeGateway();
+    for (const action of ["like", "unlike"]) {
+      const result = await runInstagramAction(makeDeps(gateway), action, {
+        media_id: "20000000000000002",
+      });
+      expect(result.success).toBe(false);
+    }
+    expect(gateway.setLike).not.toHaveBeenCalled();
+  });
+
+  it("like targets a piece and unlike removes it", async () => {
+    const gateway = createFakeGateway();
+    const liked = await runInstagramAction(makeDeps(gateway), "like", {
+      media_id: "20000000000000002",
+      confirm: true,
+    });
+    expect(liked.success).toBe(true);
+    expect(liked.text).toContain("Like puesto en la pieza");
+    const removed = await runInstagramAction(makeDeps(gateway), "unlike", {
+      comment_id: "comment-1",
+      confirm: true,
+    });
+    expect(removed.success).toBe(true);
+    expect(removed.text).toBe("Like quitado del comentario comment-1.");
+    expect(gateway.setLike).toHaveBeenLastCalledWith(
+      "/proyecto",
+      { commentId: "comment-1" },
+      false,
+    );
+  });
+
+  it("like refuses two targets or none", async () => {
+    const gateway = createFakeGateway();
+    const both = await runInstagramAction(makeDeps(gateway), "like", {
+      media_id: "m",
+      comment_id: "c",
+      confirm: true,
+    });
+    expect(both.success).toBe(false);
+    const none = await runInstagramAction(makeDeps(gateway), "like", { confirm: true });
+    expect(none.success).toBe(false);
+    expect(gateway.setLike).not.toHaveBeenCalled();
   });
 });
 

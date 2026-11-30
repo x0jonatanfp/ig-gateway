@@ -91,6 +91,26 @@ export interface InsightValue {
 export interface InsightRecord {
   name: string;
   values: readonly InsightValue[];
+  /** Solo con desglose: resultados partidos por dimensión. */
+  breakdown?: {
+    dimensionKeys: readonly string[];
+    results: readonly {
+      dimensionValues: readonly string[];
+      value: number;
+    }[];
+  };
+}
+
+/**
+ * Consulta de insights: sin nada, el gateway devuelve las métricas de siempre.
+ * `metrics` va como lista separada por comas.
+ */
+export interface InsightsQueryInput {
+  metrics?: string;
+  period?: string;
+  breakdown?: string;
+  metricType?: "time_series" | "total_value";
+  timeframe?: string;
 }
 
 /** Media de seguidores en línea por hora, en la zona pedida (GET /v1/account/active-hours). */
@@ -99,6 +119,90 @@ export interface ActiveHoursRecord {
   days: number;
   hours: readonly { hour: number; average: number }[];
   peak: readonly { hour: number; average: number }[];
+}
+
+/** Pieza por su id (GET /v1/media/:id), con el tipo de producto que decide sus insights. */
+export interface MediaDetailRecord {
+  id: string;
+  mediaType?: string;
+  mediaProductType?: string;
+  permalink?: string;
+  shortcode?: string;
+  caption?: string;
+  mediaUrl?: string;
+  thumbnailUrl?: string;
+  timestamp?: string;
+  username?: string;
+  likeCount?: number;
+  commentsCount?: number;
+  totalLikeCount?: number;
+  totalCommentsCount?: number;
+  altText?: string;
+  isCommentEnabled?: boolean;
+}
+
+/** Hijo de un carrusel (GET /v1/media/:id/children). */
+export interface MediaChildRecord {
+  id: string;
+  mediaType?: string;
+  mediaUrl?: string;
+  thumbnailUrl?: string;
+}
+
+/** Directo en emisión (GET /v1/live-media). */
+export interface LiveMediaRecord {
+  id: string;
+  mediaType?: string;
+  mediaProductType?: string;
+  permalink?: string;
+  timestamp?: string;
+  username?: string;
+}
+
+/** Invitación de colaboración pendiente (GET /v1/collaboration/invites). */
+export interface CollaborationInviteRecord {
+  mediaId: string;
+  mediaOwnerUsername?: string;
+  caption?: string;
+  mediaUrl?: string;
+}
+
+/** Pieza en la que la cuenta es colaboradora (GET /v1/collaboration/media). */
+export interface CollaborativeMediaRecord {
+  id: string;
+  permalink?: string;
+  caption?: string;
+  mediaType?: string;
+  mediaProductType?: string;
+  mediaUrl?: string;
+  thumbnailUrl?: string;
+  username?: string;
+  timestamp?: string;
+  likeCount?: number;
+  commentsCount?: number;
+}
+
+/** Colaborador de una pieza (GET /v1/media/:id/collaborators). */
+export interface CollaboratorRecord {
+  id: string;
+  username?: string;
+  /** `Accepted` o `Pending`, tal cual lo da Meta. */
+  inviteStatus?: string;
+}
+
+/** Respuesta de aceptar o rechazar una invitación. */
+export interface CollaborationAnswerRecord {
+  mediaId: string;
+  accepted: boolean;
+  success: boolean;
+}
+
+/** Resultado de dar o quitar un like. */
+export interface LikeRecord {
+  target: "media" | "comment";
+  id: string;
+  liked: boolean;
+  success: boolean;
 }
 
 /** Pieza de la biblioteca de audio de Instagram (GET /v1/audio). */
@@ -220,10 +324,47 @@ export interface IgGatewayPort {
     searchQuery?: string,
     limit?: number,
   ): Promise<readonly AudioTrackRecord[]>;
+  /** Con `mediaId`, la pieza; sin él, la cuenta. `query` añade métricas, periodo y desglose. */
   getInsights(
     project: string,
-    mediaId: string,
+    mediaId?: string,
+    query?: InsightsQueryInput,
   ): Promise<readonly InsightRecord[]>;
+  getMedia(project: string, mediaId: string): Promise<MediaDetailRecord>;
+  listMediaChildren(
+    project: string,
+    mediaId: string,
+  ): Promise<readonly MediaChildRecord[]>;
+  listLiveMedia(
+    project: string,
+    limit?: number,
+  ): Promise<readonly LiveMediaRecord[]>;
+  /** Metadatos de un audio de la biblioteca por su id. */
+  getAudioAsset(project: string, audioId: string): Promise<AudioTrackRecord>;
+  listCollaborationInvites(
+    project: string,
+    limit?: number,
+  ): Promise<readonly CollaborationInviteRecord[]>;
+  /** Acepta (`true`) o rechaza (`false`) una invitación. */
+  respondToCollaborationInvite(
+    project: string,
+    mediaId: string,
+    accept: boolean,
+  ): Promise<CollaborationAnswerRecord>;
+  listCollaborativeMedia(
+    project: string,
+    limit?: number,
+  ): Promise<readonly CollaborativeMediaRecord[]>;
+  listCollaborators(
+    project: string,
+    mediaId: string,
+  ): Promise<readonly CollaboratorRecord[]>;
+  /** Like (`liked: true`) o quitar el like, a una pieza o a un comentario. */
+  setLike(
+    project: string,
+    target: { mediaId?: string; commentId?: string },
+    liked: boolean,
+  ): Promise<LikeRecord>;
   getActiveHours(project: string, timezone?: string): Promise<ActiveHoursRecord>;
   getPublication(id: string): Promise<PublicationRecord>;
   discoverAccount(

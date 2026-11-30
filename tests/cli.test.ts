@@ -50,6 +50,21 @@ describe('CLI', () => {
     expect(JSON.parse(result.stderr)).toMatchObject({ error: 'Unknown time zone: Marte/Olympus', code: 'INVALID_REQUEST' });
   });
 
+  it('collaboration needs one of its flags and like needs a target', async () => {
+    const collaboration = await runCli(['collaboration', '--project', '/tmp', '--json']);
+    expect(collaboration.code).toBe(2);
+    expect(collaboration.stderr).toContain('--invites');
+    const like = await runCli(['like', '--project', '/tmp', '--json']);
+    expect(like.code).toBe(1);
+    expect(JSON.parse(like.stderr)).toMatchObject({ code: 'INVALID_REQUEST' });
+  });
+
+  it('insights rejects an unknown metric-type before resolving the account', async () => {
+    const result = await runCli(['insights', '--project', '/tmp', '--metric-type', 'daily', '--json']);
+    expect(result.code).toBe(2);
+    expect(result.stderr).toContain('time_series');
+  });
+
   it('loads the install .env, not an absolute path', () => {
     // dist/cli/index.js y src/cli/index.ts suben dos niveles hasta la raíz.
     expect(installEnvFile('file:///opt/ig-gateway/dist/cli/index.js')).toBe('/opt/ig-gateway/.env');

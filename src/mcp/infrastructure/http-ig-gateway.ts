@@ -7,12 +7,19 @@ import type {
   AccountCheck,
   AudioTrackRecord,
   CommentRecord,
+  CollaborationAnswerRecord,
+  CollaborationInviteRecord,
+  CollaborativeMediaRecord,
+  CollaboratorRecord,
   DeletedMediaRecord,
   DiscoveredAccount,
   IgGatewayPort,
   HashtagMediaRecord,
   HashtagRecord,
   InsightRecord,
+  LiveMediaRecord,
+  MediaChildRecord,
+  MediaDetailRecord,
   MediaSummary,
   MentionedCommentRecord,
   MentionedMediaRecord,
@@ -22,6 +29,7 @@ import type {
   ActiveHoursRecord,
   StoryRecord,
   TaggedMediaRecord,
+  LikeRecord,
 } from "../domain/ig-gateway-port.js";
 import type { IgMcpConfig } from "./config.js";
 
@@ -192,9 +200,79 @@ export function createHttpIgGateway(
         }),
       );
     },
-    async getInsights(project, mediaId) {
+    async getInsights(project, mediaId, insightsQuery) {
+      const path =
+        mediaId === undefined
+          ? "/v1/account/insights"
+          : `/v1/media/${encodeURIComponent(mediaId)}/insights`;
       return request<readonly InsightRecord[]>(
-        query(`/v1/media/${encodeURIComponent(mediaId)}/insights`, { project }),
+        query(path, {
+          project,
+          metrics: insightsQuery?.metrics,
+          period: insightsQuery?.period,
+          breakdown: insightsQuery?.breakdown,
+          metric_type: insightsQuery?.metricType,
+          timeframe: insightsQuery?.timeframe,
+        }),
+      );
+    },
+    async getMedia(project, mediaId) {
+      return request<MediaDetailRecord>(
+        query(`/v1/media/${encodeURIComponent(mediaId)}`, { project }),
+      );
+    },
+    async listMediaChildren(project, mediaId) {
+      return request<readonly MediaChildRecord[]>(
+        query(`/v1/media/${encodeURIComponent(mediaId)}/children`, { project }),
+      );
+    },
+    async listLiveMedia(project, limit) {
+      return request<readonly LiveMediaRecord[]>(
+        query("/v1/live-media", { project, limit }),
+      );
+    },
+    async getAudioAsset(project, audioId) {
+      return request<AudioTrackRecord>(
+        query(`/v1/audio/${encodeURIComponent(audioId)}`, { project }),
+      );
+    },
+    async listCollaborationInvites(project, limit) {
+      return request<readonly CollaborationInviteRecord[]>(
+        query("/v1/collaboration/invites", { project, limit }),
+      );
+    },
+    async respondToCollaborationInvite(project, mediaId, accept) {
+      return request<CollaborationAnswerRecord>("/v1/collaboration/invites", {
+        method: "POST",
+        body: JSON.stringify({ project, mediaId, accept }),
+      });
+    },
+    async listCollaborativeMedia(project, limit) {
+      return request<readonly CollaborativeMediaRecord[]>(
+        query("/v1/collaboration/media", { project, limit }),
+      );
+    },
+    async listCollaborators(project, mediaId) {
+      return request<readonly CollaboratorRecord[]>(
+        query(`/v1/media/${encodeURIComponent(mediaId)}/collaborators`, {
+          project,
+        }),
+      );
+    },
+    async setLike(project, target, liked) {
+      if (liked) {
+        return request<LikeRecord>("/v1/likes", {
+          method: "POST",
+          body: JSON.stringify({ project, ...target }),
+        });
+      }
+      return request<LikeRecord>(
+        query("/v1/likes", {
+          project,
+          mediaId: target.mediaId,
+          commentId: target.commentId,
+        }),
+        { method: "DELETE" },
       );
     },
     async getActiveHours(project, timezone) {
