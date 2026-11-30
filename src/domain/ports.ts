@@ -2,7 +2,9 @@ import type { Account } from './Account.js';
 import type { OnlineFollowersDay } from './ActiveHours.js';
 import type { AudioTrack, AudioType } from './Audio.js';
 import type { Caption } from './Caption.js';
+import type { Hashtag, HashtagFeed, HashtagMedia } from './Hashtags.js';
 import type { MediaItem, MediaType, UserTag } from './MediaItem.js';
+import type { MentionedComment, MentionedMedia } from './Mentions.js';
 import type { Publication } from './Publication.js';
 import type { Quota } from './Quota.js';
 
@@ -51,6 +53,8 @@ export interface InstagramMediaItem {
   /** IMAGE, CAROUSEL_ALBUM, VIDEO, REELS… (tal cual lo devuelve Meta). */
   mediaType?: string;
   timestamp?: string;
+  /** Cuenta que publicó la pieza; solo se pide en etiquetas. */
+  username?: string;
 }
 
 /** Historia activa de la cuenta (`GET /{ig-user-id}/stories`, solo 24 h). */
@@ -121,6 +125,22 @@ export interface InstagramGatewayPort {
   listReplies(account: Account, commentId: string): Promise<readonly Comment[]>;
   /** Responde a un comentario concreto. */
   replyToComment(account: Account, commentId: string, text: string): Promise<Comment>;
+  /** Piezas de otras cuentas en las que han etiquetado a esta (`GET /{ig-user-id}/tags`). */
+  listTags(account: Account, limit?: number): Promise<readonly InstagramMediaItem[]>;
+  /** Pieza en la que mencionan a la cuenta (`mentioned_media`). */
+  getMentionedMedia(account: Account, mediaId: string): Promise<MentionedMedia>;
+  /** Comentario en el que mencionan a la cuenta (`mentioned_comment`). */
+  getMentionedComment(account: Account, commentId: string): Promise<MentionedComment>;
+  /** Comenta en una mención (`POST /{ig-user-id}/mentions`). */
+  replyToMention(account: Account, mediaId: string, message: string, commentId?: string): Promise<Comment>;
+  /** Id de un hashtag por su nombre (`GET /ig_hashtag_search`). */
+  searchHashtag(account: Account, query: string): Promise<Hashtag>;
+  /** Datos de un hashtag por su id. */
+  getHashtag(account: Account, hashtagId: string): Promise<Hashtag>;
+  /** Piezas públicas de un hashtag, las más populares o las recientes. */
+  listHashtagMedia(account: Account, hashtagId: string, feed: HashtagFeed, limit?: number): Promise<readonly HashtagMedia[]>;
+  /** Hashtags que ocupan plaza del límite de 30 en la ventana de 7 días. */
+  listRecentlySearchedHashtags(account: Account, limit?: number): Promise<readonly Hashtag[]>;
   publishStory(request: PublishRequest): Promise<Publication>;
   getInsights(account: Account, mediaId?: string): Promise<readonly Insight[]>;
   /** Seguidores en línea por hora de los últimos días (`online_followers`). */

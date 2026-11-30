@@ -16,6 +16,18 @@ import { getActiveHours } from "./get-active-hours.js";
 import { getInsights } from "./get-insights.js";
 import { getQuota } from "./get-quota.js";
 import { listStories } from "./list-stories.js";
+import {
+  getHashtag,
+  listHashtagMedia,
+  listRecentlySearchedHashtags,
+  searchHashtag,
+} from "./hashtags.js";
+import {
+  getMentionedComment,
+  getMentionedMedia,
+  replyToMention,
+} from "./mentions.js";
+import { listTags } from "./tags.js";
 import { listComments } from "./list-comments.js";
 import { listMedia } from "./list-media.js";
 import { listReplies, replyToComment } from "./comment-replies.js";
@@ -49,6 +61,14 @@ const USE_CASES: Record<string, UseCase> = {
   comments: listComments,
   replies: listReplies,
   stories: listStories,
+  tags: listTags,
+  mentioned_media: getMentionedMedia,
+  mentioned_comment: getMentionedComment,
+  reply_to_mention: replyToMention,
+  hashtag_search: searchHashtag,
+  hashtag: getHashtag,
+  hashtag_media: listHashtagMedia,
+  recently_searched_hashtags: listRecentlySearchedHashtags,
   discover: discoverAccount,
   publication_status: publicationStatus,
   publish_preview: publishPreview,

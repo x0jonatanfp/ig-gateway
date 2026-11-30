@@ -23,6 +23,10 @@ server for agents.
   comments of a post.
 - Lists the active stories (24 h) and the replies of a comment, and replies to
   that comment.
+- Lists the posts of other accounts that tag this one, reads the post or the
+  comment where the account is mentioned, and comments on that mention.
+- Searches hashtags and reads their public posts (most popular, or the last
+  24 h), within Meta's cap of 30 unique hashtags every 7 days.
 - Deletes a published post, carousel, reel or story through the API. It is
   irreversible and is never retried.
 - Reads public data (profile, counters, up to 100 posts) of a **different**
@@ -61,12 +65,20 @@ The server exposes one tool, `instagram`, with `action` plus `params`:
 | `comments` | read | Comments of one post. |
 | `replies` | read | Replies of one comment. |
 | `stories` | read | Active stories (Meta only keeps them 24 h). |
+| `tags` | read | Posts of other accounts that tagged this one. |
+| `mentioned_media` | read | The post where the account is mentioned. |
+| `mentioned_comment` | read | The comment where the account is mentioned. |
+| `hashtag_search` | read | Hashtag name → id; spends one of the 30 slots of the 7-day window. |
+| `hashtag` | read | Name of a hashtag id. |
+| `hashtag_media` | read | Public posts of a hashtag (`feed=top` or `feed=recent`). |
+| `recently_searched_hashtags` | read | Hashtags occupying the 7-day window right now. |
 | `discover` | read | Public data of another Business/Creator account. |
 | `publication_status` | read | Status of a publication by its gateway id. |
 | `publish_preview` | write | Dry run: validates media and returns a `preview_id`. |
 | `publish` | write | Publishes a preview created in the same process. |
 | `reply_comment` | write | Posts a comment on a post. |
 | `reply_to_comment` | write | Replies to one comment (`/replies`). |
+| `reply_to_mention` | write | Comments on a mention, in the post or in the comment (`/mentions`). |
 | `hide_comment` | write | Hides a comment. |
 | `unhide_comment` | write | Makes a hidden comment visible again. |
 | `delete_comment` | write | Deletes a comment. Irreversible. |
@@ -100,7 +112,12 @@ Facebook Page you administer. The account is queried by its ID: with a Page toke
 `instagram_manage_insights`, `instagram_manage_contents`, `pages_show_list` and
 `pages_read_engagement`. `instagram_manage_contents` is the one that allows
 deleting a published piece; without it Meta answers with `PERMISSION` and
-nothing is deleted. Reading messages would also need
+nothing is deleted. Tags, mentioned media and mentioned comments need
+`instagram_basic`, `instagram_manage_comments` and `pages_read_engagement`;
+commenting on a mention that lives in a comment also needs `pages_show_list`.
+Hashtag search is different: it needs the **Instagram Public Content Access**
+feature approved in App Review on top of `instagram_basic`, and without it Meta
+answers `PERMISSION`. Reading messages would also need
 `instagram_manage_messages` (and enabling message access in the Instagram
 account settings).
 
@@ -249,6 +266,24 @@ run from any directory.
   add them to highlights: that is done by hand in the app.
 - `is_paid_partnership` and `branded_content_sponsor_ids` return 400 (subcode
   2207109).
+- Mentions and tags: `GET /<ig-user-id>/tags` returns the posts of other
+  accounts that tagged this one (private ones never show up) and only ships an
+  `after` cursor, no `paging.next`. `mentioned_media` and `mentioned_comment`
+  expand the account node with `fields`, and Meta drops the `@` from the
+  caption. `POST /<ig-user-id>/mentions` takes `media_id`, `message` and, for a
+  mention inside a comment, `comment_id`. Stories cannot be read or answered
+  through the API, and a post where you were only tagged is commented through
+  `/mentions`, not through the comments edge.
+- Hashtags: `GET /ig_hashtag_search` needs **Instagram Public Content Access**
+  and `instagram_basic`, and Meta caps it at **30 unique hashtags every 7 days**
+  per account: each hashtag holds a slot for 7 days from its first query, and
+  asking again neither spends a second one nor frees it. Requesting
+  `top_media`/`recent_media` counts as querying the hashtag, so one reached only
+  by id still occupies its slot; `recently_searched_hashtags` is the way to see
+  what is occupied. Ids are static and global; `recent_media` only covers 24 h,
+  at most 50 posts per page, and the listing carries no author (`permalink`
+  does). Posts found this way cannot be commented through the API, and a
+  sensitive hashtag answers with a generic error instead of a result.
 - Publishing quota: 100 posts every 24 h per account.
 
 ## API usage and resilience
@@ -393,6 +428,29 @@ The same over HTTP: `DELETE /v1/media/:id?project=…`,
 body). Every deletion is written to `publications.jsonl` as a `media_deleted`
 event. Staged stories omit `mediaUrl` when the video carries copyrighted audio,
 so only `thumbnailUrl` comes back for those.
+
+Tags, mentions and hashtags:
+
+```bash
+node dist/cli/index.js tags --project /path/to/project --limit 10 --json
+node dist/cli/index.js mentions --project /path/to/project --media 1789 --json
+node dist/cli/index.js mentions --project /path/to/project --comment 1790 --json
+node dist/cli/index.js mentions --project /path/to/project --media 1789 --text "Gracias" --json
+node dist/cli/index.js hashtag --project /path/to/project --search ceramica --json
+node dist/cli/index.js hashtag --project /path/to/project --id 17843700963052449 --feed recent --limit 20 --json
+node dist/cli/index.js hashtag --project /path/to/project --recently-searched --json
+```
+
+The same over HTTP: `GET /v1/tags?project=…&limit=…`,
+`GET /v1/mentions/media/:id`, `GET /v1/mentions/comment/:id`,
+`POST /v1/mentions` (`mediaId`, `text` and an optional `commentId` in the body),
+`GET /v1/hashtags/search?q=…`, `GET /v1/hashtags/:id`,
+`GET /v1/hashtags/:id/media?feed=top|recent&limit=…` and
+`GET /v1/hashtags/recently-searched`. The `#` in `q` is accepted and stripped.
+Reading and commenting mentions needs `instagram_manage_comments`; when Meta
+rejects a hashtag search and the account already has 30 hashtags in the window,
+the gateway answers `RATE_LIMIT` with `retryable: false` and says how many slots
+are used, because waiting is the only fix.
 
 Over HTTP: `GET /v1/account/active-hours?project=…&timezone=…` (UTC when no
 `timezone` is given; an unknown zone gives `INVALID_REQUEST`). It returns the

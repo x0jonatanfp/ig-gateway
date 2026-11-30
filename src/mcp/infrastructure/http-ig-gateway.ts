@@ -10,13 +10,18 @@ import type {
   DeletedMediaRecord,
   DiscoveredAccount,
   IgGatewayPort,
+  HashtagMediaRecord,
+  HashtagRecord,
   InsightRecord,
   MediaSummary,
+  MentionedCommentRecord,
+  MentionedMediaRecord,
   PublicationRecord,
   PublishRequestInput,
   QuotaStatus,
   ActiveHoursRecord,
   StoryRecord,
+  TaggedMediaRecord,
 } from "../domain/ig-gateway-port.js";
 import type { IgMcpConfig } from "./config.js";
 
@@ -278,6 +283,55 @@ export function createHttpIgGateway(
       return request<CommentRecord>(
         `/v1/comments/${encodeURIComponent(commentId)}/replies`,
         { method: "POST", body: JSON.stringify({ project, text }) },
+      );
+    },
+    async listTags(project, limit) {
+      return request<readonly TaggedMediaRecord[]>(
+        query("/v1/tags", { project, limit }),
+      );
+    },
+    async getMentionedMedia(project, mediaId) {
+      return request<MentionedMediaRecord>(
+        query(`/v1/mentions/media/${encodeURIComponent(mediaId)}`, {
+          project,
+        }),
+      );
+    },
+    async getMentionedComment(project, commentId) {
+      return request<MentionedCommentRecord>(
+        query(`/v1/mentions/comment/${encodeURIComponent(commentId)}`, {
+          project,
+        }),
+      );
+    },
+    async replyToMention(project, mediaId, text, commentId) {
+      return request<CommentRecord>("/v1/mentions", {
+        method: "POST",
+        body: JSON.stringify({ project, mediaId, text, commentId }),
+      });
+    },
+    async searchHashtag(project, queryName) {
+      return request<HashtagRecord>(
+        query("/v1/hashtags/search", { project, q: queryName }),
+      );
+    },
+    async getHashtag(project, hashtagId) {
+      return request<HashtagRecord>(
+        query(`/v1/hashtags/${encodeURIComponent(hashtagId)}`, { project }),
+      );
+    },
+    async listHashtagMedia(project, hashtagId, feed, limit) {
+      return request<readonly HashtagMediaRecord[]>(
+        query(`/v1/hashtags/${encodeURIComponent(hashtagId)}/media`, {
+          project,
+          feed,
+          limit,
+        }),
+      );
+    },
+    async listRecentlySearchedHashtags(project, limit) {
+      return request<readonly HashtagRecord[]>(
+        query("/v1/hashtags/recently-searched", { project, limit }),
       );
     },
     async publish(input: PublishRequestInput) {

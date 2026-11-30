@@ -1,6 +1,6 @@
 import express, { type Request, type Response, type NextFunction } from 'express';
-import { CheckAccount, DeleteMedia, DiscoverAccount, GetActiveHours, GetInsights, GetQuota, ListMedia, ListReplies, ListStories, ModerateComment, PublishMedia, PublishStory, ReplyToComment, SearchAudio } from '../application/index.js';
-import type { MediaInput, InstagramGatewayPort, MediaStagingPort, AccountResolverPort, PublicationLogPort } from '../domain/index.js';
+import { CheckAccount, DeleteMedia, DiscoverAccount, GetActiveHours, GetHashtag, GetInsights, GetMentionedComment, GetMentionedMedia, GetQuota, ListHashtagMedia, ListMedia, ListRecentlySearchedHashtags, ListReplies, ListStories, ListTags, ModerateComment, PublishMedia, PublishStory, ReplyToComment, ReplyToMention, SearchAudio, SearchHashtag } from '../application/index.js';
+import type { MediaInput, InstagramGatewayPort, MediaStagingPort, AccountResolverPort, PublicationLogPort, HashtagFeed } from '../domain/index.js';
 import { PublicationError } from '../domain/PublicationError.js';
 import { toPublicAccount } from '../domain/Account.js';
 import { appLogger } from '../infrastructure/logging/Logger.js';
@@ -102,6 +102,51 @@ export function createApp(dependencies: HttpDependencies) {
     pathString(request.params.id),
     request.body.text ?? '',
     queryString(request.body.envFile),
+  )));
+  app.get('/v1/tags', asyncRoute(async (request) => new ListTags(dependencies.gateway, dependencies.resolver).execute(
+    requiredProject(request),
+    queryString(request.query.envFile),
+    queryString(request.query.limit) === undefined ? undefined : Number(queryString(request.query.limit)),
+  )));
+  app.get('/v1/mentions/media/:id', asyncRoute(async (request) => new GetMentionedMedia(dependencies.gateway, dependencies.resolver).execute(
+    requiredProject(request),
+    pathString(request.params.id),
+    queryString(request.query.envFile),
+  )));
+  app.get('/v1/mentions/comment/:id', asyncRoute(async (request) => new GetMentionedComment(dependencies.gateway, dependencies.resolver).execute(
+    requiredProject(request),
+    pathString(request.params.id),
+    queryString(request.query.envFile),
+  )));
+  app.post('/v1/mentions', asyncRoute(async (request) => new ReplyToMention(dependencies.gateway, dependencies.resolver).execute(
+    requiredProject(request),
+    queryString(request.body?.mediaId) ?? '',
+    queryString(request.body?.text) ?? '',
+    queryString(request.body?.commentId),
+    queryString(request.body?.envFile),
+  )));
+  app.get('/v1/hashtags/search', asyncRoute(async (request) => new SearchHashtag(dependencies.gateway, dependencies.resolver).execute(
+    requiredProject(request),
+    queryString(request.query.q) ?? '',
+    queryString(request.query.envFile),
+  )));
+  // Antes que `/:id`: `recently-searched` es una ruta fija.
+  app.get('/v1/hashtags/recently-searched', asyncRoute(async (request) => new ListRecentlySearchedHashtags(dependencies.gateway, dependencies.resolver).execute(
+    requiredProject(request),
+    queryString(request.query.envFile),
+    queryString(request.query.limit) === undefined ? undefined : Number(queryString(request.query.limit)),
+  )));
+  app.get('/v1/hashtags/:id/media', asyncRoute(async (request) => new ListHashtagMedia(dependencies.gateway, dependencies.resolver).execute(
+    requiredProject(request),
+    pathString(request.params.id),
+    (queryString(request.query.feed) ?? 'top') as HashtagFeed,
+    queryString(request.query.envFile),
+    queryString(request.query.limit) === undefined ? undefined : Number(queryString(request.query.limit)),
+  )));
+  app.get('/v1/hashtags/:id', asyncRoute(async (request) => new GetHashtag(dependencies.gateway, dependencies.resolver).execute(
+    requiredProject(request),
+    pathString(request.params.id),
+    queryString(request.query.envFile),
   )));
   app.get('/v1/media/:id/insights', asyncRoute(async (request) => new GetInsights(dependencies.gateway, dependencies.resolver).execute(
     requiredProject(request),

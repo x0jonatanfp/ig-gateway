@@ -135,6 +135,57 @@ export interface StoryRecord {
   thumbnailUrl?: string;
 }
 
+/** Pieza de otra cuenta en la que han etiquetado a esta (GET /v1/tags). */
+export interface TaggedMediaRecord {
+  id: string;
+  permalink: string;
+  caption?: string;
+  mediaType?: string;
+  timestamp?: string;
+  /** Cuenta que publicó la pieza. */
+  username?: string;
+}
+
+/** Pieza en la que mencionan a la cuenta (GET /v1/mentions/media/:id). */
+export interface MentionedMediaRecord {
+  id: string;
+  caption: string;
+  mediaType?: string;
+  /** URL del CDN de Meta: caduca. */
+  mediaUrl?: string;
+  username?: string;
+  timestamp?: string;
+  likeCount?: number;
+  commentsCount?: number;
+}
+
+/** Comentario en el que mencionan a la cuenta (GET /v1/mentions/comment/:id). */
+export interface MentionedCommentRecord {
+  id: string;
+  text: string;
+  timestamp?: string;
+  likeCount?: number;
+  mediaId?: string;
+}
+
+/** Hashtag por id; el nombre solo lo da `hashtag`. */
+export interface HashtagRecord {
+  id: string;
+  name?: string;
+}
+
+/** Pieza pública de un hashtag (GET /v1/hashtags/:id/media). */
+export interface HashtagMediaRecord {
+  id: string;
+  caption?: string;
+  mediaType?: string;
+  mediaUrl?: string;
+  permalink?: string;
+  timestamp?: string;
+  likeCount?: number;
+  commentsCount?: number;
+}
+
 /** Resultado de borrar una pieza: irreversible. */
 export interface DeletedMediaRecord {
   id: string;
@@ -209,6 +260,37 @@ export interface IgGatewayPort {
     commentId: string,
     text: string,
   ): Promise<CommentRecord>;
+  listTags(
+    project: string,
+    limit?: number,
+  ): Promise<readonly TaggedMediaRecord[]>;
+  getMentionedMedia(
+    project: string,
+    mediaId: string,
+  ): Promise<MentionedMediaRecord>;
+  getMentionedComment(
+    project: string,
+    commentId: string,
+  ): Promise<MentionedCommentRecord>;
+  /** Comenta una mención; con `commentId`, dentro de ese comentario. */
+  replyToMention(
+    project: string,
+    mediaId: string,
+    text: string,
+    commentId?: string,
+  ): Promise<CommentRecord>;
+  searchHashtag(project: string, query: string): Promise<HashtagRecord>;
+  getHashtag(project: string, hashtagId: string): Promise<HashtagRecord>;
+  listHashtagMedia(
+    project: string,
+    hashtagId: string,
+    feed: string,
+    limit?: number,
+  ): Promise<readonly HashtagMediaRecord[]>;
+  listRecentlySearchedHashtags(
+    project: string,
+    limit?: number,
+  ): Promise<readonly HashtagRecord[]>;
   publish(input: PublishRequestInput): Promise<PublicationRecord>;
 }
 

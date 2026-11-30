@@ -6,6 +6,8 @@ import type { Comment, DeletedMedia, DiscoveredAccount, InstagramGatewayPort, In
 import { PublicationError } from '../domain/PublicationError.js';
 import type { OnlineFollowersDay } from '../domain/ActiveHours.js';
 import type { AudioTrack, AudioType } from '../domain/Audio.js';
+import type { Hashtag, HashtagFeed, HashtagMedia } from '../domain/Hashtags.js';
+import type { MentionedComment, MentionedMedia } from '../domain/Mentions.js';
 
 export class MemoryGateway implements InstagramGatewayPort {
   account: Account;
@@ -60,6 +62,41 @@ export class MemoryGateway implements InstagramGatewayPort {
     this.replies.push(reply);
     return reply;
   }
+  tags: InstagramMediaItem[] = [];
+  mentionedMedia: MentionedMedia | undefined;
+  mentionedComment: MentionedComment | undefined;
+  mentionReplies: Comment[] = [];
+  lastMentionReply: { mediaId: string; message: string; commentId: string | undefined } | undefined;
+  async listTags(): Promise<readonly InstagramMediaItem[]> { return this.tags; }
+  async getMentionedMedia(_account: Account, mediaId: string): Promise<MentionedMedia> {
+    return this.mentionedMedia ?? { id: mediaId, caption: '' };
+  }
+  async getMentionedComment(_account: Account, commentId: string): Promise<MentionedComment> {
+    return this.mentionedComment ?? { id: commentId, text: '' };
+  }
+  async replyToMention(_account: Account, mediaId: string, message: string, commentId?: string): Promise<Comment> {
+    this.lastMentionReply = { mediaId, message, commentId };
+    const reply: Comment = { id: `mention-reply-${this.mentionReplies.length + 1}`, text: message, username: 'memory', createdAt: new Date().toISOString() };
+    this.mentionReplies.push(reply);
+    return reply;
+  }
+  hashtag: Hashtag | undefined;
+  hashtagMedia: HashtagMedia[] = [];
+  recentlySearched: Hashtag[] = [];
+  lastHashtagSearch: string | undefined;
+  lastHashtagMedia: { hashtagId: string; feed: HashtagFeed; limit: number | undefined } | undefined;
+  async searchHashtag(_account: Account, query: string): Promise<Hashtag> {
+    this.lastHashtagSearch = query;
+    return this.hashtag ?? { id: `hashtag-${query}` };
+  }
+  async getHashtag(_account: Account, hashtagId: string): Promise<Hashtag> {
+    return this.hashtag ?? { id: hashtagId };
+  }
+  async listHashtagMedia(_account: Account, hashtagId: string, feed: HashtagFeed, limit?: number): Promise<readonly HashtagMedia[]> {
+    this.lastHashtagMedia = { hashtagId, feed, limit };
+    return this.hashtagMedia;
+  }
+  async listRecentlySearchedHashtags(): Promise<readonly Hashtag[]> { return this.recentlySearched; }
   async getInsights(): Promise<readonly Insight[]> { return this.insights; }
   onlineFollowers: OnlineFollowersDay[] = [];
   audio: AudioTrack[] = [];

@@ -23,11 +23,20 @@ export interface GraphResponse {
   audio?: Array<Record<string, unknown>>;
   paging?: { next?: string; cursors?: { after?: string } };
   business_discovery?: Record<string, unknown> & { media?: { data?: Array<Record<string, unknown>>; paging?: { cursors?: { after?: string } } } };
+  /** Menciones expandidas en el nodo de la cuenta (`fields=mentioned_media…`). */
+  mentioned_media?: Record<string, unknown>;
+  mentioned_comment?: Record<string, unknown>;
   success?: boolean;
   deleted_id?: string;
 }
 
 export type RequestMethod = 'GET' | 'POST' | 'DELETE';
+
+/**
+ * Petición suelta a la Graph API, tal y como la reciben los módulos que no
+ * viven dentro de `GraphClient` (menciones y hashtags).
+ */
+export type GraphRequest = <T extends GraphResponse>(account: Account, path: string, params: Record<string, string>, method?: RequestMethod) => Promise<T>;
 
 export interface GraphTransportOptions {
   version?: string;

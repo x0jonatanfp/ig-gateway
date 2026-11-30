@@ -24,6 +24,10 @@ un servidor MCP para agentes.
   los de una pieza.
 - Lista las historias activas (24 h) y las respuestas de un comentario, y
   responde a ese comentario.
+- Lista las piezas de otras cuentas que etiquetan a esta, lee la pieza o el
+  comentario donde la mencionan y comenta esa mención.
+- Busca hashtags y lee sus piezas públicas (las más populares o las de las
+  últimas 24 h), dentro del tope de Meta de 30 hashtags únicos cada 7 días.
 - Borra por API una pieza publicada: post, carrusel, reel o historia. Es
   irreversible y no se reintenta.
 - Lee los datos públicos (perfil, contadores y hasta 100 piezas) de **otra**
@@ -62,12 +66,20 @@ El servidor expone una única tool, `instagram`, con `action` más `params`:
 | `comments` | lectura | Comentarios de una pieza. |
 | `replies` | lectura | Respuestas de un comentario. |
 | `stories` | lectura | Historias activas (Meta solo las guarda 24 h). |
+| `tags` | lectura | Piezas de otras cuentas que etiquetan a esta. |
+| `mentioned_media` | lectura | Pieza donde mencionan a la cuenta. |
+| `mentioned_comment` | lectura | Comentario donde mencionan a la cuenta. |
+| `hashtag_search` | lectura | Nombre → id de hashtag; gasta una de las 30 plazas de la ventana de 7 días. |
+| `hashtag` | lectura | Nombre de un id de hashtag. |
+| `hashtag_media` | lectura | Piezas públicas de un hashtag (`feed=top` o `feed=recent`). |
+| `recently_searched_hashtags` | lectura | Hashtags que ocupan la ventana de 7 días ahora mismo. |
 | `discover` | lectura | Datos públicos de otra cuenta Business/Creator. |
 | `publication_status` | lectura | Estado de una publicación por su id del gateway. |
 | `publish_preview` | escritura | Dry run: valida el media y devuelve un `preview_id`. |
 | `publish` | escritura | Publica una vista previa creada en el mismo proceso. |
 | `reply_comment` | escritura | Comenta en una pieza. |
 | `reply_to_comment` | escritura | Responde a un comentario concreto (`/replies`). |
+| `reply_to_mention` | escritura | Comenta una mención, en la pieza o en el comentario (`/mentions`). |
 | `hide_comment` | escritura | Oculta un comentario. |
 | `unhide_comment` | escritura | Vuelve a mostrar un comentario oculto. |
 | `delete_comment` | escritura | Borra un comentario. Irreversible. |
@@ -102,7 +114,13 @@ token de Página, `/me` es la Página, no la cuenta de Instagram.
 `instagram_basic`, `instagram_content_publish`, `instagram_manage_comments`,
 `instagram_manage_insights`, `instagram_manage_contents`, `pages_show_list` y
 `pages_read_engagement`. `instagram_manage_contents` es el que permite borrar
-una pieza publicada; sin él Meta contesta `PERMISSION` y no se borra nada. Leer
+una pieza publicada; sin él Meta contesta `PERMISSION` y no se borra nada. Las
+etiquetas, la pieza mencionada y el comentario mencionado necesitan
+`instagram_basic`, `instagram_manage_comments` y `pages_read_engagement`;
+comentar una mención que vive en un comentario necesita además `pages_show_list`.
+La búsqueda de hashtags es otra cosa: exige la feature **Instagram Public Content
+Access** aprobada en App Review sobre `instagram_basic`, y sin ella Meta contesta
+`PERMISSION`. Leer
 mensajes exigiría además `instagram_manage_messages` (y activar el acceso a
 mensajes en los ajustes de la cuenta de Instagram).
 
@@ -254,6 +272,25 @@ que funciona desde cualquier directorio.
   24 h y la API no permite añadirlas a destacadas: eso se hace a mano en la app.
 - `is_paid_partnership` y `branded_content_sponsor_ids` devuelven 400
   (subcódigo 2207109).
+- Menciones y etiquetas: `GET /<ig-user-id>/tags` devuelve las piezas de otras
+  cuentas que etiquetan a esta (las privadas no salen nunca) y solo trae el
+  cursor `after`, sin `paging.next`. `mentioned_media` y `mentioned_comment`
+  expanden el nodo de la cuenta con `fields`, y Meta quita la `@` del caption.
+  `POST /<ig-user-id>/mentions` lleva `media_id`, `message` y, si la mención está
+  en un comentario, `comment_id`. Las historias no se pueden leer ni responder
+  por API, y una pieza en la que solo te han etiquetado se comenta por
+  `/mentions`, no por el borde de comentarios.
+- Hashtags: `GET /ig_hashtag_search` necesita **Instagram Public Content Access**
+  e `instagram_basic`, y Meta lo limita a **30 hashtags únicos cada 7 días** por
+  cuenta: cada hashtag ocupa una plaza 7 días desde su primera consulta, y
+  volver a consultarlo no gasta otra ni la libera. Pedir `top_media` o
+  `recent_media` cuenta como consultarlo, así que uno al que solo llegas por id
+  también ocupa su plaza; `recently_searched_hashtags` es la forma de ver qué
+  está ocupado. Los ids son estáticos y globales; `recent_media` solo cubre
+  24 h, como mucho 50 piezas por página, y el listado no trae autor (el
+  `permalink` sí). Las piezas encontradas así no se pueden comentar por API, y
+  un hashtag sensible contesta con un error genérico en vez de con un
+  resultado.
 - Cuota de publicación: 100 piezas cada 24 h por cuenta.
 
 ## Consumo de la API y resiliencia
@@ -396,6 +433,29 @@ Lo mismo por HTTP: `DELETE /v1/media/:id?project=…`,
 cuerpo). Cada borrado queda en `publications.jsonl` como evento `media_deleted`.
 En historias de vídeo con audio con derechos, Meta omite `mediaUrl` y solo
 devuelve `thumbnailUrl`.
+
+Etiquetas, menciones y hashtags:
+
+```bash
+node dist/cli/index.js tags --project /ruta/al/proyecto --limit 10 --json
+node dist/cli/index.js mentions --project /ruta/al/proyecto --media 1789 --json
+node dist/cli/index.js mentions --project /ruta/al/proyecto --comment 1790 --json
+node dist/cli/index.js mentions --project /ruta/al/proyecto --media 1789 --text "Gracias" --json
+node dist/cli/index.js hashtag --project /ruta/al/proyecto --search ceramica --json
+node dist/cli/index.js hashtag --project /ruta/al/proyecto --id 17843700963052449 --feed recent --limit 20 --json
+node dist/cli/index.js hashtag --project /ruta/al/proyecto --recently-searched --json
+```
+
+Lo mismo por HTTP: `GET /v1/tags?project=…&limit=…`,
+`GET /v1/mentions/media/:id`, `GET /v1/mentions/comment/:id`,
+`POST /v1/mentions` (`mediaId`, `text` y un `commentId` opcional en el cuerpo),
+`GET /v1/hashtags/search?q=…`, `GET /v1/hashtags/:id`,
+`GET /v1/hashtags/:id/media?feed=top|recent&limit=…` y
+`GET /v1/hashtags/recently-searched`. La `#` en `q` se acepta y se quita. Leer y
+comentar menciones necesita `instagram_manage_comments`; cuando Meta rechaza una
+búsqueda de hashtag y la cuenta ya tiene 30 hashtags en la ventana, el gateway
+contesta `RATE_LIMIT` con `retryable: false` y dice cuántas plazas hay ocupadas,
+porque esperar es lo único que lo arregla.
 
 Por HTTP: `GET /v1/account/active-hours?project=…&timezone=…` (UTC si no se
 pasa `timezone`; una zona que no existe da `INVALID_REQUEST`). Devuelve la media

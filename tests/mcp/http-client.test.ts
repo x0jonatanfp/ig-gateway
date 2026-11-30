@@ -100,6 +100,35 @@ describe("HTTP client routes and bodies", () => {
     );
   });
 
+  it("tags, mentions and hashtags: routes with project, ids and feed", async () => {
+    const { impl, calls } = fakeFetch({ body: [] });
+    const gateway = createHttpIgGateway(config, { fetchImpl: impl });
+    await gateway.listTags("/p", 5);
+    await gateway.getMentionedMedia("/p", "500");
+    await gateway.getMentionedComment("/p", "comment-9");
+    await gateway.replyToMention("/p", "500", "Gracias", "comment-9");
+    await gateway.searchHashtag("/p", "cafe");
+    await gateway.getHashtag("/p", "1784");
+    await gateway.listHashtagMedia("/p", "1784", "recent", 10);
+    await gateway.listRecentlySearchedHashtags("/p", 30);
+    expect(calls.map((entry) => entry.url)).toEqual([
+      "http://127.0.0.1:4005/v1/tags?project=%2Fp&limit=5",
+      "http://127.0.0.1:4005/v1/mentions/media/500?project=%2Fp",
+      "http://127.0.0.1:4005/v1/mentions/comment/comment-9?project=%2Fp",
+      "http://127.0.0.1:4005/v1/mentions",
+      "http://127.0.0.1:4005/v1/hashtags/search?project=%2Fp&q=cafe",
+      "http://127.0.0.1:4005/v1/hashtags/1784?project=%2Fp",
+      "http://127.0.0.1:4005/v1/hashtags/1784/media?project=%2Fp&feed=recent&limit=10",
+      "http://127.0.0.1:4005/v1/hashtags/recently-searched?project=%2Fp&limit=30",
+    ]);
+    expect(JSON.parse(String(calls[3]?.init.body))).toEqual({
+      project: "/p",
+      mediaId: "500",
+      text: "Gracias",
+      commentId: "comment-9",
+    });
+  });
+
   it("delete: DELETE /v1/media/:id with project", async () => {
     const { impl, calls } = fakeFetch({ body: { id: "1797", deleted: true } });
     const gateway = createHttpIgGateway(config, { fetchImpl: impl });

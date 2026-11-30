@@ -26,6 +26,34 @@ export const ACTION_PARAMS: Record<string, ActionParamSpec> = {
   comments: { required: ["media_id"], optional: ["project"], writes: false },
   replies: { required: ["comment_id"], optional: ["project"], writes: false },
   stories: { required: [], optional: ["project", "limit"], writes: false },
+  tags: { required: [], optional: ["project", "limit"], writes: false },
+  mentioned_media: {
+    required: ["media_id"],
+    optional: ["project"],
+    writes: false,
+  },
+  mentioned_comment: {
+    required: ["comment_id"],
+    optional: ["project"],
+    writes: false,
+  },
+  reply_to_mention: {
+    required: ["media_id", "text"],
+    optional: ["project", "comment_id", "confirm"],
+    writes: true,
+  },
+  hashtag_search: { required: ["query"], optional: ["project"], writes: false },
+  hashtag: { required: ["hashtag_id"], optional: ["project"], writes: false },
+  hashtag_media: {
+    required: ["hashtag_id"],
+    optional: ["project", "feed", "limit"],
+    writes: false,
+  },
+  recently_searched_hashtags: {
+    required: [],
+    optional: ["project", "limit"],
+    writes: false,
+  },
   discover: {
     required: ["username"],
     optional: ["project", "limit"],

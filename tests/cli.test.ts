@@ -22,6 +22,21 @@ describe('CLI', () => {
     expect(replies.stderr).toContain('comment');
   });
 
+  it('validates mentions and hashtags before resolving the account', async () => {
+    const mentions = await runCli(['mentions', '--project', '/tmp', '--json']);
+    expect(mentions.code).toBe(2);
+    expect(mentions.stderr).toContain('media');
+    const comment = await runCli(['mentions', '--project', '/tmp', '--comment', '  ', '--json']);
+    expect(comment.code).toBe(1);
+    expect(JSON.parse(comment.stderr)).toMatchObject({ error: 'comment_id is required', code: 'INVALID_REQUEST' });
+    const search = await runCli(['hashtag', '--project', '/tmp', '--search', ' # ', '--json']);
+    expect(search.code).toBe(1);
+    expect(JSON.parse(search.stderr)).toMatchObject({ code: 'INVALID_REQUEST' });
+    const feed = await runCli(['hashtag', '--project', '/tmp', '--id', '1784', '--feed', 'mid', '--json']);
+    expect(feed.code).toBe(1);
+    expect(JSON.parse(feed.stderr)).toMatchObject({ error: 'feed must be top or recent', code: 'INVALID_REQUEST' });
+  });
+
   it('exits with code 1 and the real message on validation INVALID_REQUEST', async () => {
     // `discover` valida el username antes de resolver la cuenta: ni red ni .env.
     const result = await runCli(['discover', '--project', '/tmp', '--username', 'no vale!', '--json']);

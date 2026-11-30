@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 import { GraphClient, DiskMediaStaging, EnvAccountResolver, installEnvFile, JsonlPublicationLog } from '../infrastructure/index.js';
-import { CheckAccount, DeleteMedia, DiscoverAccount, GetActiveHours, GetInsights, GetQuota, ListMedia, ListReplies, ListStories, ModerateComment, PublishMedia, PublishStory, ReplyToComment, SearchAudio, SweepStaging } from '../application/index.js';
+import { CheckAccount, DeleteMedia, DiscoverAccount, GetActiveHours, GetHashtag, GetInsights, GetMentionedComment, GetMentionedMedia, GetQuota, ListHashtagMedia, ListMedia, ListRecentlySearchedHashtags, ListReplies, ListStories, ListTags, ModerateComment, PublishMedia, PublishStory, ReplyToComment, ReplyToMention, SearchAudio, SearchHashtag, SweepStaging } from '../application/index.js';
 import { appLogger } from '../infrastructure/logging/Logger.js';
 import { PublicationError } from '../domain/PublicationError.js';
 import { toPublicAccount } from '../domain/Account.js';
+import type { HashtagFeed } from '../domain/Hashtags.js';
 import type { UserTag } from '../domain/MediaItem.js';
 
 // La configuración del propio gateway (PORT, IG_MEDIA_BASE_URL, IG_STAGING_DIR,
@@ -53,11 +54,31 @@ async function main(): Promise<unknown> {
         ? new ListReplies(d.gateway, d.resolver).execute(required('--project'), comment, get('--env-file'))
         : new ReplyToComment(d.gateway, d.resolver).execute(required('--project'), comment, text, get('--env-file'));
     }
+    case 'tags': return new ListTags(d.gateway, d.resolver).execute(required('--project'), get('--env-file'), get('--limit') === undefined ? undefined : Number(get('--limit')));
+    case 'mentions': {
+      // `--text` responde; con `--comment` se lee el comentario mencionado y sin él, la pieza.
+      const text = get('--text');
+      const comment = get('--comment');
+      if (text !== undefined) return new ReplyToMention(d.gateway, d.resolver).execute(required('--project'), required('--media'), text, comment, get('--env-file'));
+      if (comment !== undefined) return new GetMentionedComment(d.gateway, d.resolver).execute(required('--project'), comment, get('--env-file'));
+      return new GetMentionedMedia(d.gateway, d.resolver).execute(required('--project'), required('--media'), get('--env-file'));
+    }
+    case 'hashtag': {
+      const search = get('--search');
+      if (search !== undefined) return new SearchHashtag(d.gateway, d.resolver).execute(required('--project'), search, get('--env-file'));
+      const limit = get('--limit') === undefined ? undefined : Number(get('--limit'));
+      if (has('--recently-searched')) return new ListRecentlySearchedHashtags(d.gateway, d.resolver).execute(required('--project'), get('--env-file'), limit);
+      const id = required('--id');
+      const feed = get('--feed');
+      return feed === undefined
+        ? new GetHashtag(d.gateway, d.resolver).execute(required('--project'), id, get('--env-file'))
+        : new ListHashtagMedia(d.gateway, d.resolver).execute(required('--project'), id, feed as HashtagFeed, get('--env-file'), limit);
+    }
     case 'insights': return new GetInsights(d.gateway, d.resolver).execute(required('--project'), get('--media'), get('--env-file'));
     case 'active-hours': return new GetActiveHours(d.gateway, d.resolver).execute(required('--project'), get('--timezone'), get('--env-file'));
     case 'audio': return new SearchAudio(d.gateway, d.resolver).execute(required('--project'), get('--type') ?? 'music', get('--query'), get('--limit') === undefined ? undefined : Number(get('--limit')), get('--env-file'));
     case 'sweep': return new SweepStaging(d.staging).execute(Number(process.env.IG_STAGING_TTL_HOURS ?? 24) * 60 * 60 * 1000);
-    default: throw new PublicationError('Usage: publish|check|quota|media|discover|comments|delete-media|stories|replies|insights|active-hours|audio|sweep', { code: 'INVALID_REQUEST', retryable: false, status: 2 });
+    default: throw new PublicationError('Usage: publish|check|quota|media|discover|comments|delete-media|stories|replies|tags|mentions|hashtag|insights|active-hours|audio|sweep', { code: 'INVALID_REQUEST', retryable: false, status: 2 });
   }
 }
 

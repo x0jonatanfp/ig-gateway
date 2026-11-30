@@ -7,8 +7,12 @@ import type { Comment, DeletedMedia, DiscoveredAccount, DiscoveredMedia, Insight
 import type { OnlineFollowersDay } from '../../domain/ActiveHours.js';
 import { DEFAULT_AUDIO_LIMIT, MAX_AUDIO_LIMIT, validateAudioVolume, type AudioTrack, type AudioType } from '../../domain/Audio.js';
 import { containerFailureDetail, containerFailureSubcode } from '../../domain/ContainerStatus.js';
+import type { Hashtag, HashtagFeed, HashtagMedia } from '../../domain/Hashtags.js';
+import type { MentionedComment, MentionedMedia } from '../../domain/Mentions.js';
 import { appLogger } from '../logging/Logger.js';
-import { GraphTransport, type GraphResponse, type RequestMethod } from './GraphTransport.js';
+import { GraphTransport, type GraphRequest, type GraphResponse, type RequestMethod } from './GraphTransport.js';
+import { getMentionedComment as fetchMentionedComment, getMentionedMedia as fetchMentionedMedia, listTags as fetchTags, replyToMention as postMentionReply } from './GraphMentions.js';
+import { getHashtag as fetchHashtag, listHashtagMedia as fetchHashtagMedia, listRecentlySearchedHashtags as fetchRecentlySearchedHashtags, searchHashtag as fetchHashtagId } from './GraphHashtags.js';
 
 export interface GraphClientOptions {
   version?: string;
@@ -40,6 +44,8 @@ export const DEFAULT_GRAPH_VERSION = 'v27.0';
 
 export class GraphClient implements InstagramGatewayPort {
   private readonly transport: GraphTransport;
+  /** Petición suelta para los módulos de menciones y hashtags. */
+  private readonly graph: GraphRequest;
   private readonly dryRun: boolean;
   private readonly sleep: (milliseconds: number) => Promise<void>;
   private readonly quotaTtlMs: number;
@@ -62,6 +68,7 @@ export class GraphClient implements InstagramGatewayPort {
       ...(options.callsLogPath === undefined ? {} : { callsLogPath: options.callsLogPath }),
       ...(options.sleep === undefined ? {} : { sleep: options.sleep }),
     });
+    this.graph = (account, path, params, method) => this.transport.request(account, path, params, method);
     // Sondeo adaptativo: se pregunta poco al principio y se espacía. Las fotos
     // están listas en uno o dos intentos; los vídeos tardan minutos.
     this.imagePolls = {
@@ -358,6 +365,49 @@ export class GraphClient implements InstagramGatewayPort {
   async replyToComment(account: Account, commentId: string, text: string): Promise<Comment> {
     const response = await this.request<GraphResponse>(account, `/${commentId}/replies`, { message: text }, 'POST');
     return { id: response.id ?? commentId, text, username: '', createdAt: new Date().toISOString() };
+  }
+
+  // Etiquetas, menciones y hashtags: módulos aparte que reciben `graph`, la
+  // misma petición de siempre, para que este fichero solo delegue.
+
+  /** Piezas de otras cuentas en las que han etiquetado a esta. Solo lectura. */
+  async listTags(account: Account, limit?: number): Promise<readonly InstagramMediaItem[]> {
+    return fetchTags(this.graph, account, limit);
+  }
+
+  /** Pieza en la que mencionan a la cuenta en el caption. Solo lectura. */
+  async getMentionedMedia(account: Account, mediaId: string): Promise<MentionedMedia> {
+    return fetchMentionedMedia(this.graph, account, mediaId);
+  }
+
+  /** Comentario en el que mencionan a la cuenta. Solo lectura. */
+  async getMentionedComment(account: Account, commentId: string): Promise<MentionedComment> {
+    return fetchMentionedComment(this.graph, account, commentId);
+  }
+
+  /** Comenta una mención: en la pieza o, con `commentId`, dentro del comentario. */
+  async replyToMention(account: Account, mediaId: string, message: string, commentId?: string): Promise<Comment> {
+    return postMentionReply(this.graph, account, mediaId, message, commentId);
+  }
+
+  /** Id de un hashtag por su nombre: ocupa plaza del límite de 30 cada 7 días. */
+  async searchHashtag(account: Account, query: string): Promise<Hashtag> {
+    return fetchHashtagId(this.graph, account, query);
+  }
+
+  /** Datos de un hashtag por su id. */
+  async getHashtag(account: Account, hashtagId: string): Promise<Hashtag> {
+    return fetchHashtag(this.graph, account, hashtagId);
+  }
+
+  /** Piezas públicas de un hashtag (más populares o recientes). */
+  async listHashtagMedia(account: Account, hashtagId: string, feed: HashtagFeed, limit?: number): Promise<readonly HashtagMedia[]> {
+    return fetchHashtagMedia(this.graph, account, hashtagId, feed, limit);
+  }
+
+  /** Hashtags que ocupan plaza del límite de 7 días ahora mismo. */
+  async listRecentlySearchedHashtags(account: Account, limit?: number): Promise<readonly Hashtag[]> {
+    return fetchRecentlySearchedHashtags(this.graph, account, limit);
   }
 
   async getInsights(account: Account, mediaId?: string): Promise<readonly Insight[]> {

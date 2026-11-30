@@ -247,6 +247,135 @@ describe("instagram stories, replies and deletion", () => {
   });
 });
 
+describe("instagram mentions, tags and hashtags", () => {
+  it("tags: author, type, date and permalink of the tagging post", async () => {
+    const gateway = createFakeGateway();
+    const result = await runInstagramAction(makeDeps(gateway), "tags", { limit: 5 });
+    expect(result.success).toBe(true);
+    expect(result.text).toContain("@otra_cuenta");
+    expect(result.text).toContain("https://www.instagram.com/p/TAGGED/");
+    expect(gateway.listTags).toHaveBeenCalledWith("/proyecto", 5);
+  });
+
+  it("tags: says so when nobody tagged the account", async () => {
+    const gateway = createFakeGateway();
+    gateway.listTags.mockResolvedValueOnce([]);
+    const result = await runInstagramAction(makeDeps(gateway), "tags", {});
+    expect(result.text).toContain("Nadie ha etiquetado");
+  });
+
+  it("mentioned_media: caption, counters and how to answer", async () => {
+    const result = await runInstagramAction(makeDeps(), "mentioned_media", {
+      media_id: "50000000000000005",
+    });
+    expect(result.success).toBe(true);
+    expect(result.text).toContain("@otra_cuenta");
+    expect(result.text).toContain("12 me gusta");
+    expect(result.text).toContain("reply_to_mention");
+  });
+
+  it("mentioned_comment: text, piece and answer with comment_id", async () => {
+    const result = await runInstagramAction(makeDeps(), "mentioned_comment", {
+      comment_id: "comment-9",
+    });
+    expect(result.success).toBe(true);
+    expect(result.text).toContain("Con @example_studio");
+    expect(result.text).toContain("comment_id comment-9");
+  });
+
+  it("mentioned_media without id fails before calling the gateway", async () => {
+    const gateway = createFakeGateway();
+    const result = await runInstagramAction(makeDeps(gateway), "mentioned_media", {});
+    expect(result.success).toBe(false);
+    expect(result.text).toContain("media_id es obligatorio");
+    expect(gateway.getMentionedMedia).not.toHaveBeenCalled();
+  });
+
+  it("reply_to_mention needs confirm and then writes", async () => {
+    const gateway = createFakeGateway();
+    const blocked = await runInstagramAction(makeDeps(gateway), "reply_to_mention", {
+      media_id: "50000000000000005",
+      text: "Gracias",
+    });
+    expect(blocked.success).toBe(false);
+    expect(gateway.replyToMention).not.toHaveBeenCalled();
+    const done = await runInstagramAction(makeDeps(gateway), "reply_to_mention", {
+      media_id: "50000000000000005",
+      text: "Gracias",
+      comment_id: "comment-9",
+      confirm: true,
+    });
+    expect(done.success).toBe(true);
+    expect(done.text).toContain("comment-9");
+    expect(gateway.replyToMention).toHaveBeenCalledWith(
+      "/proyecto",
+      "50000000000000005",
+      "Gracias",
+      "comment-9",
+    );
+  });
+
+  it("hashtag_search strips the # and remembers the slot cost", async () => {
+    const gateway = createFakeGateway();
+    const result = await runInstagramAction(makeDeps(gateway), "hashtag_search", {
+      query: "#cafe",
+    });
+    expect(result.success).toBe(true);
+    expect(result.text).toContain("17841563734020526");
+    expect(result.text).toContain("30 plazas");
+    expect(gateway.searchHashtag).toHaveBeenCalledWith("/proyecto", "cafe");
+  });
+
+  it("hashtag_search without query fails", async () => {
+    const result = await runInstagramAction(makeDeps(), "hashtag_search", {
+      query: " # ",
+    });
+    expect(result.success).toBe(false);
+    expect(result.text).toContain("query es obligatorio");
+  });
+
+  it("hashtag: name of the id", async () => {
+    const result = await runInstagramAction(makeDeps(), "hashtag", {
+      hashtag_id: "17841563734020526",
+    });
+    expect(result.success).toBe(true);
+    expect(result.text).toContain("example");
+  });
+
+  it("hashtag_media: top by default and rejects another feed", async () => {
+    const gateway = createFakeGateway();
+    const top = await runInstagramAction(makeDeps(gateway), "hashtag_media", {
+      hashtag_id: "17841563734020526",
+      limit: 10,
+    });
+    expect(top.success).toBe(true);
+    expect(top.text).toContain("más populares");
+    expect(gateway.listHashtagMedia).toHaveBeenCalledWith(
+      "/proyecto",
+      "17841563734020526",
+      "top",
+      10,
+    );
+    const bad = await runInstagramAction(makeDeps(gateway), "hashtag_media", {
+      hashtag_id: "17841563734020526",
+      feed: "mid",
+    });
+    expect(bad.success).toBe(false);
+    expect(bad.text).toContain("feed debe ser top");
+  });
+
+  it("recently_searched_hashtags: occupied and free slots", async () => {
+    const result = await runInstagramAction(
+      makeDeps(),
+      "recently_searched_hashtags",
+      {},
+    );
+    expect(result.success).toBe(true);
+    expect(result.text).toContain("2 de 30");
+    expect(result.text).toContain("28 libres");
+  });
+});
+
 describe("instagram project and params", () => {
   it("without project or IG_DEFAULT_PROJECT fails before calling the gateway", async () => {
     const gateway = createFakeGateway();
