@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [1.5.0](https://github.com/x0jonatanfp/ig-gateway/compare/v1.4.0...v1.5.0) (2026-11-30)
+
+### Features
+
+* añade colaboración, likes, detalle de media e insights configurables ([142d63b](https://github.com/x0jonatanfp/ig-gateway/commit/142d63b61088d6afd7128e86d3e773e4b89af8f5))
+* añade etiquetas, menciones y hashtags ([0e77596](https://github.com/x0jonatanfp/ig-gateway/commit/0e7759660390e1c7dfe61b9667d5398a1dd57981))
+* borra piezas, lista historias y responde a comentarios ([66e024b](https://github.com/x0jonatanfp/ig-gateway/commit/66e024b484acc6c2002fcb8b7b70da159a563dd1))
+
 ## [1.4.0](https://github.com/x0jonatanfp/ig-gateway/compare/v1.3.0...v1.4.0) (2026-11-23)
 
 ### Features
