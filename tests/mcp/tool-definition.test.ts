@@ -56,6 +56,12 @@ describe("instagram tool coherence", () => {
       "publish",
       "reply_comment",
       "hide_comment",
+      "reply_to_comment",
+      "unhide_comment",
+      "delete_comment",
+      "open_comments",
+      "close_comments",
+      "delete_media",
     ]) {
       expect(ACTION_PARAMS[action]?.writes, action).toBe(true);
     }
@@ -64,6 +70,8 @@ describe("instagram tool coherence", () => {
       "quota",
       "media",
       "comments",
+      "replies",
+      "stories",
       "discover",
       "publication_status",
     ]) {

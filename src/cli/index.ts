@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { GraphClient, DiskMediaStaging, EnvAccountResolver, installEnvFile, JsonlPublicationLog } from '../infrastructure/index.js';
-import { CheckAccount, DiscoverAccount, GetActiveHours, GetInsights, GetQuota, ListMedia, ModerateComment, PublishMedia, PublishStory, SearchAudio, SweepStaging } from '../application/index.js';
+import { CheckAccount, DeleteMedia, DiscoverAccount, GetActiveHours, GetInsights, GetQuota, ListMedia, ListReplies, ListStories, ModerateComment, PublishMedia, PublishStory, ReplyToComment, SearchAudio, SweepStaging } from '../application/index.js';
 import { appLogger } from '../infrastructure/logging/Logger.js';
 import { PublicationError } from '../domain/PublicationError.js';
 import { toPublicAccount } from '../domain/Account.js';
@@ -44,11 +44,20 @@ async function main(): Promise<unknown> {
     case 'media': return new ListMedia(d.gateway, d.resolver).execute(required('--project'), get('--env-file'), get('--limit') === undefined ? undefined : Number(get('--limit')));
     case 'discover': return new DiscoverAccount(d.gateway, d.resolver).execute(get('--account') === undefined ? required('--project') : (get('--project') ?? ''), required('--username'), get('--env-file'), get('--limit') === undefined ? undefined : Number(get('--limit')), get('--account'));
     case 'comments': return new ModerateComment(d.gateway, d.resolver).execute(required('--project'), required('--media'), get('--reply') ? 'reply' : 'list', get('--reply'), get('--env-file'));
+    case 'delete-media': return new DeleteMedia(d.gateway, d.resolver, d.log).execute(required('--project'), required('--media'), get('--env-file'));
+    case 'stories': return new ListStories(d.gateway, d.resolver).execute(required('--project'), get('--env-file'), get('--limit') === undefined ? undefined : Number(get('--limit')));
+    case 'replies': {
+      const comment = required('--comment');
+      const text = get('--text');
+      return text === undefined
+        ? new ListReplies(d.gateway, d.resolver).execute(required('--project'), comment, get('--env-file'))
+        : new ReplyToComment(d.gateway, d.resolver).execute(required('--project'), comment, text, get('--env-file'));
+    }
     case 'insights': return new GetInsights(d.gateway, d.resolver).execute(required('--project'), get('--media'), get('--env-file'));
     case 'active-hours': return new GetActiveHours(d.gateway, d.resolver).execute(required('--project'), get('--timezone'), get('--env-file'));
     case 'audio': return new SearchAudio(d.gateway, d.resolver).execute(required('--project'), get('--type') ?? 'music', get('--query'), get('--limit') === undefined ? undefined : Number(get('--limit')), get('--env-file'));
     case 'sweep': return new SweepStaging(d.staging).execute(Number(process.env.IG_STAGING_TTL_HOURS ?? 24) * 60 * 60 * 1000);
-    default: throw new PublicationError('Usage: publish|check|quota|media|discover|comments|insights|active-hours|audio|sweep', { code: 'INVALID_REQUEST', retryable: false, status: 2 });
+    default: throw new PublicationError('Usage: publish|check|quota|media|discover|comments|delete-media|stories|replies|insights|active-hours|audio|sweep', { code: 'INVALID_REQUEST', retryable: false, status: 2 });
   }
 }
 

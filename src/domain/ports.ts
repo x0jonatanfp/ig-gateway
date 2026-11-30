@@ -53,6 +53,25 @@ export interface InstagramMediaItem {
   timestamp?: string;
 }
 
+/** Historia activa de la cuenta (`GET /{ig-user-id}/stories`, solo 24 h). */
+export interface InstagramStory {
+  id: string;
+  mediaType?: string;
+  /** `STORY` o `REELS` (historia compartida como reel) según Meta. */
+  mediaProductType?: string;
+  permalink?: string;
+  timestamp?: string;
+  /** Meta la omite en vídeos con audio con derechos de autor. */
+  mediaUrl?: string;
+  thumbnailUrl?: string;
+}
+
+/** Resultado de borrar una pieza: irreversible y sin reintento. */
+export interface DeletedMedia {
+  id: string;
+  deleted: boolean;
+}
+
 /** Hijo de un carrusel de una cuenta ajena. */
 export interface DiscoveredMediaChild {
   mediaType?: string;
@@ -94,6 +113,14 @@ export interface InstagramGatewayPort {
   getQuota(account: Account): Promise<Quota>;
   publish(request: PublishRequest): Promise<Publication>;
   moderateComment(account: Account, mediaId: string, action: 'list' | 'reply' | 'hide' | 'unhide' | 'delete' | 'open' | 'close', value?: string): Promise<Comment | Comment[]>;
+  /** Borra una pieza publicada (post, carrusel, reel o historia). Irreversible. */
+  deleteMedia(account: Account, mediaId: string): Promise<DeletedMedia>;
+  /** Historias activas de la cuenta. */
+  listStories(account: Account, limit?: number): Promise<readonly InstagramStory[]>;
+  /** Respuestas de un comentario concreto. */
+  listReplies(account: Account, commentId: string): Promise<readonly Comment[]>;
+  /** Responde a un comentario concreto. */
+  replyToComment(account: Account, commentId: string, text: string): Promise<Comment>;
   publishStory(request: PublishRequest): Promise<Publication>;
   getInsights(account: Account, mediaId?: string): Promise<readonly Insight[]>;
   /** Seguidores en línea por hora de los últimos días (`online_followers`). */

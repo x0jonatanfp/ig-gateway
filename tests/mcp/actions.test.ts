@@ -149,6 +149,104 @@ describe("instagram moderation", () => {
   });
 });
 
+describe("instagram stories, replies and deletion", () => {
+  it("stories: id, type, date and the 24 h notice", async () => {
+    const gateway = createFakeGateway();
+    const result = await runInstagramAction(makeDeps(gateway), "stories", {
+      limit: 5,
+    });
+    expect(result.success).toBe(true);
+    expect(result.text).toContain("40000000000000004");
+    expect(result.text).toContain("STORY");
+    expect(result.text).toContain("https://www.instagram.com/stories/example_studio/EXAMPLE/");
+    expect(gateway.listStories).toHaveBeenCalledWith("/proyecto", 5);
+  });
+
+  it("stories: says so when the account has none active", async () => {
+    const gateway = createFakeGateway();
+    gateway.listStories.mockResolvedValueOnce([]);
+    const result = await runInstagramAction(makeDeps(gateway), "stories", {});
+    expect(result.success).toBe(true);
+    expect(result.text).toContain("no tiene historias activas");
+    expect(result.text).toContain("24 h");
+  });
+
+  it("replies: lists the answers of one comment", async () => {
+    const gateway = createFakeGateway();
+    const result = await runInstagramAction(makeDeps(gateway), "replies", {
+      comment_id: "comment-1",
+    });
+    expect(result.success).toBe(true);
+    expect(result.text).toContain("comment-2");
+    expect(result.text).toContain("@example_studio");
+    expect(gateway.listReplies).toHaveBeenCalledWith("/proyecto", "comment-1");
+  });
+
+  it("reply_to_comment requires confirm and replies that comment, not the piece", async () => {
+    const gateway = createFakeGateway();
+    const denied = await runInstagramAction(makeDeps(gateway), "reply_to_comment", {
+      comment_id: "comment-1",
+      text: "Gracias",
+    });
+    expect(denied.success).toBe(false);
+    expect(gateway.replyToComment).not.toHaveBeenCalled();
+
+    const result = await runInstagramAction(makeDeps(gateway), "reply_to_comment", {
+      comment_id: "comment-1",
+      text: "Gracias",
+      confirm: true,
+    });
+    expect(result.success).toBe(true);
+    expect(result.text).toContain("comment-3");
+    expect(gateway.replyToComment).toHaveBeenCalledWith("/proyecto", "comment-1", "Gracias");
+  });
+
+  it("unhide_comment and delete_comment use the comment id and require confirm", async () => {
+    const gateway = createFakeGateway();
+    for (const action of ["unhide_comment", "delete_comment"] as const) {
+      const denied = await runInstagramAction(makeDeps(gateway), action, { comment_id: "comment-1" });
+      expect(denied.success).toBe(false);
+      const done = await runInstagramAction(makeDeps(gateway), action, { comment_id: "comment-1", confirm: true });
+      expect(done.success).toBe(true);
+    }
+    expect(gateway.unhideComment).toHaveBeenCalledWith("/proyecto", "comment-1");
+    expect(gateway.deleteComment).toHaveBeenCalledWith("/proyecto", "comment-1");
+  });
+
+  it("open_comments and close_comments act on the piece", async () => {
+    const gateway = createFakeGateway();
+    const denied = await runInstagramAction(makeDeps(gateway), "close_comments", { media_id: "1797" });
+    expect(denied.success).toBe(false);
+    expect(gateway.setComments).not.toHaveBeenCalled();
+
+    expect((await runInstagramAction(makeDeps(gateway), "close_comments", { media_id: "1797", confirm: true })).success).toBe(true);
+    expect((await runInstagramAction(makeDeps(gateway), "open_comments", { media_id: "1797", confirm: true })).success).toBe(true);
+    expect(gateway.setComments).toHaveBeenNthCalledWith(1, "/proyecto", "1797", false);
+    expect(gateway.setComments).toHaveBeenNthCalledWith(2, "/proyecto", "1797", true);
+  });
+
+  it("delete_media refuses without confirm and warns that it cannot be undone", async () => {
+    const gateway = createFakeGateway();
+    const denied = await runInstagramAction(makeDeps(gateway), "delete_media", { media_id: "1797" });
+    expect(denied.success).toBe(false);
+    expect(denied.text).toContain("confirm: true");
+    expect(gateway.deleteMedia).not.toHaveBeenCalled();
+
+    const result = await runInstagramAction(makeDeps(gateway), "delete_media", { media_id: "1797", confirm: true });
+    expect(result.success).toBe(true);
+    expect(result.text).toContain("No se puede recuperar");
+    expect(gateway.deleteMedia).toHaveBeenCalledWith("/proyecto", "1797");
+  });
+
+  it("delete_media requires media_id", async () => {
+    const gateway = createFakeGateway();
+    const result = await runInstagramAction(makeDeps(gateway), "delete_media", { confirm: true });
+    expect(result.success).toBe(false);
+    expect(result.text).toContain("media_id es obligatorio");
+    expect(gateway.deleteMedia).not.toHaveBeenCalled();
+  });
+});
+
 describe("instagram project and params", () => {
   it("without project or IG_DEFAULT_PROJECT fails before calling the gateway", async () => {
     const gateway = createFakeGateway();

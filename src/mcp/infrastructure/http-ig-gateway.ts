@@ -7,6 +7,7 @@ import type {
   AccountCheck,
   AudioTrackRecord,
   CommentRecord,
+  DeletedMediaRecord,
   DiscoveredAccount,
   IgGatewayPort,
   InsightRecord,
@@ -15,6 +16,7 @@ import type {
   PublishRequestInput,
   QuotaStatus,
   ActiveHoursRecord,
+  StoryRecord,
 } from "../domain/ig-gateway-port.js";
 import type { IgMcpConfig } from "./config.js";
 
@@ -228,6 +230,54 @@ export function createHttpIgGateway(
       return request<CommentRecord>(
         `/v1/media/${encodeURIComponent(commentId)}/comments`,
         { method: "POST", body: JSON.stringify({ project, action: "hide" }) },
+      );
+    },
+    async unhideComment(project, commentId) {
+      return request<CommentRecord>(
+        `/v1/media/${encodeURIComponent(commentId)}/comments`,
+        { method: "POST", body: JSON.stringify({ project, action: "unhide" }) },
+      );
+    },
+    async deleteComment(project, commentId) {
+      return request<CommentRecord>(
+        `/v1/media/${encodeURIComponent(commentId)}/comments`,
+        { method: "POST", body: JSON.stringify({ project, action: "delete" }) },
+      );
+    },
+    async setComments(project, mediaId, enabled) {
+      return request<CommentRecord>(
+        `/v1/media/${encodeURIComponent(mediaId)}/comments`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            project,
+            action: enabled ? "open" : "close",
+          }),
+        },
+      );
+    },
+    async deleteMedia(project, mediaId) {
+      return request<DeletedMediaRecord>(
+        query(`/v1/media/${encodeURIComponent(mediaId)}`, { project }),
+        { method: "DELETE" },
+      );
+    },
+    async listStories(project, limit) {
+      return request<readonly StoryRecord[]>(
+        query("/v1/stories", { project, limit }),
+      );
+    },
+    async listReplies(project, commentId) {
+      return request<readonly CommentRecord[]>(
+        query(`/v1/comments/${encodeURIComponent(commentId)}/replies`, {
+          project,
+        }),
+      );
+    },
+    async replyToComment(project, commentId, text) {
+      return request<CommentRecord>(
+        `/v1/comments/${encodeURIComponent(commentId)}/replies`,
+        { method: "POST", body: JSON.stringify({ project, text }) },
       );
     },
     async publish(input: PublishRequestInput) {

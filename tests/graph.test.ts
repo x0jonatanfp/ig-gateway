@@ -284,6 +284,85 @@ describe('GraphClient queries', () => {
     expect(bodyOf(calls[1] ?? {}).get('after')).toBe('cursor-1');
   });
 
+  it('deletes a piece with DELETE on its id and never retries', async () => {
+    const { calls, fetcher } = fetchSequence([{ success: true, deleted_id: 'media-1' }]);
+    const result = await new GraphClient({ fetcher }).deleteMedia(account, 'media-1');
+    expect(result).toEqual({ id: 'media-1', deleted: true });
+    expect(calls[0]?.init?.method).toBe('DELETE');
+    expect(String(calls[0]?.url)).toContain('/media-1?');
+    expect(String(calls[0]?.url)).toContain('access_token=token');
+    expect(calls).toHaveLength(1);
+  });
+
+  it('surfaces Meta failures when deleting: permission and unknown id', async () => {
+    const permission = new GraphClient({
+      fetcher: async () => jsonResponse({ error: { code: 10, message: '(#10) Application does not have permission for this action' } }, 403),
+    });
+    await expect(permission.deleteMedia(account, 'media-1')).rejects.toMatchObject({ code: 'PERMISSION', retryable: false });
+
+    const missing = new GraphClient({
+      fetcher: async () => jsonResponse({ error: { code: 100, message: 'Unsupported get request. Object does not exist' } }, 400),
+    });
+    await expect(missing.deleteMedia(account, '0')).rejects.toMatchObject({ code: 'INVALID_REQUEST', retryable: false });
+  });
+
+  it('lists active stories with the useful fields and follows pagination', async () => {
+    const { calls, fetcher } = fetchSequence([
+      {
+        data: [
+          { id: 'story-1', media_type: 'VIDEO', media_product_type: 'STORY', permalink: 'https://www.instagram.com/stories/u/1/', timestamp: '2026-11-30T09:00:00+0000', thumbnail_url: 'https://cdn.example/t.jpg' },
+          // Meta omite media_url en vídeos con audio con derechos.
+          { id: 'story-2', media_type: 'IMAGE', media_url: 'https://cdn.example/s.jpg' },
+          { media_type: 'IMAGE' },
+        ],
+        paging: { next: 'https://graph.facebook.com/next', cursors: { after: 'cursor-1' } },
+      },
+      { data: [{ id: 'story-3', media_type: 'VIDEO' }] },
+    ]);
+    const stories = await new GraphClient({ fetcher }).listStories(account, 3);
+    expect(stories).toEqual([
+      { id: 'story-1', mediaType: 'VIDEO', mediaProductType: 'STORY', permalink: 'https://www.instagram.com/stories/u/1/', timestamp: '2026-11-30T09:00:00+0000', thumbnailUrl: 'https://cdn.example/t.jpg' },
+      { id: 'story-2', mediaType: 'IMAGE', mediaUrl: 'https://cdn.example/s.jpg' },
+      { id: 'story-3', mediaType: 'VIDEO' },
+    ]);
+    expect(calls).toHaveLength(2);
+    expect(String(calls[0]?.url)).toContain('/account-1/stories');
+    expect(bodyOf(calls[0] ?? {}).get('fields')).toBe('id,media_type,media_product_type,permalink,timestamp,media_url,thumbnail_url');
+    expect(bodyOf(calls[1] ?? {}).get('after')).toBe('cursor-1');
+  });
+
+  it('surfaces the permission error when listing stories', async () => {
+    const client = new GraphClient({
+      fetcher: async () => jsonResponse({ error: { code: 10, message: '(#10) Application does not have permission for this action' } }, 400),
+    });
+    await expect(client.listStories(account)).rejects.toMatchObject({ code: 'PERMISSION', retryable: false });
+  });
+
+  it('lists and creates replies on a comment id', async () => {
+    const { calls, fetcher } = fetchSequence([
+      { data: [{ id: 'reply-1', text: 'Gracias', username: 'example_studio', timestamp: '2026-11-30T10:00:00+0000' }, { text: 'sin id' }] },
+      { id: 'reply-2' },
+    ]);
+    const client = new GraphClient({ fetcher });
+    expect(await client.listReplies(account, 'comment-1')).toEqual([
+      { id: 'reply-1', text: 'Gracias', username: 'example_studio', createdAt: '2026-11-30T10:00:00+0000' },
+    ]);
+    expect(String(calls[0]?.url)).toContain('/comment-1/replies');
+    expect(bodyOf(calls[0] ?? {}).get('fields')).toBe('id,text,username,timestamp');
+
+    const reply = await client.replyToComment(account, 'comment-1', 'Gracias');
+    expect(reply.id).toBe('reply-2');
+    expect(calls[1]?.init?.method).toBe('POST');
+    expect(bodyOf(calls[1] ?? {}).get('message')).toBe('Gracias');
+  });
+
+  it('rejects a reply Meta refuses (hidden comment or missing id)', async () => {
+    const client = new GraphClient({
+      fetcher: async () => jsonResponse({ error: { code: 100, message: 'Unsupported post request' } }, 400),
+    });
+    await expect(client.replyToComment(account, 'comment-1', 'Hola')).rejects.toMatchObject({ code: 'INVALID_REQUEST', retryable: false });
+  });
+
   it('honours the requested item limit', async () => {
     const { calls, fetcher } = fetchSequence([
       { data: Array.from({ length: 5 }, (_, i) => ({ id: String(i), permalink: `https://www.instagram.com/p/p${i}/` })) },

@@ -6,21 +6,21 @@ Guide for coding agents. What it is, how it is configured, how the MCP is regist
 
 Local gateway that publishes to Instagram through Meta's Graph API. A single exit point for all projects: it enforces the quota, the request limit and the publication log. It has three input adapters that share the same use cases: HTTP (`src/http/`), CLI (`src/cli/`) and an MCP server (`src/mcp/`). The MCP **does not** call the use cases: it is an HTTP client of the running service, so that the quota and the log live in one place.
 
-**Publishing is irreversible from the API.** There is no scheduling, no drafts and no deletion. Treat it as a production operation.
+**Publishing goes out at once.** There is no scheduling and no drafts; a published piece can only be removed with `DELETE /v1/media/:id`, which is itself irreversible. Treat both as production operations.
 
 ## Architecture
 
 Hexagonal in `src/`, with dependencies pointing inwards:
 
 - `domain/`: entities and ports (`Account.ts`, `MediaItem.ts`, `Publication.ts`, `PublicationError.ts`, `Quota.ts`, `ActiveHours.ts`, `Caption.ts`, `Logger.ts`, `ports.ts`). Pure logic, no I/O and no config: `Logger.ts` is only the log port.
-- `application/`: use cases that only talk to ports: `PublishMedia`, `PublishStory`, `CheckAccount`, `GetQuota`, `ListMedia`, `GetInsights`, `GetActiveHours`, `DiscoverAccount`, `ModerateComment`, `SearchAudio`, `SweepStaging`. `memory.ts` is an in-memory implementation for tests.
+- `application/`: use cases that only talk to ports: `PublishMedia`, `PublishStory`, `CheckAccount`, `GetQuota`, `ListMedia`, `GetInsights`, `GetActiveHours`, `DiscoverAccount`, `ModerateComment`, `SearchAudio`, `DeleteMedia`, `ListStories`, `ListReplies`, `ReplyToComment`, `SweepStaging`. `memory.ts` is an in-memory implementation for tests.
 - `infrastructure/`: the only place that touches the network, the disk or Meta:
-  - `graph/GraphClient.ts`: Graph API client, with adaptive polling and retries.
+  - `graph/GraphClient.ts`: Graph API operations (publish, reads, moderation, deletion), with adaptive polling and retries. `graph/GraphTransport.ts`: the HTTP call to Meta, the call throttle and the error mapping; `GraphClient` only delegates `request` to it.
   - `staging/DiskMediaStaging.ts`: temporary copies of the media.
   - `accounts/EnvAccountResolver.ts`: account registry per project.
   - `logging/JsonlPublicationLog.ts`, `Logger.ts` (winston plus `appLogger`) and `Redact.ts` (central redaction).
   - `config/InstallEnvFile.ts`.
-- `http/app.ts` and `http/server.ts`: Express routes (`/health`, `/v1/publications`, `/v1/quota`, `/v1/media`, `/v1/media/:id/insights`, `/v1/media/:id/comments`, `/v1/accounts/check`, `/v1/discovery/:username`, `/v1/account/active-hours`, `/v1/audio`...). Each route composes its use case.
+- `http/app.ts` and `http/server.ts`: Express routes (`/health`, `/v1/publications`, `/v1/quota`, `/v1/media`, `DELETE /v1/media/:id`, `/v1/media/:id/insights`, `/v1/media/:id/comments`, `/v1/stories`, `/v1/comments/:id/replies`, `/v1/accounts/check`, `/v1/discovery/:username`, `/v1/account/active-hours`, `/v1/audio`...). Each route composes its use case.
 - `cli/index.ts`: command-line subcommands over the same use cases.
 - `mcp/`: MCP server with its own `domain/` (`ig-gateway-port.ts`, `actions.ts`, `preview.ts`, `media-rules.ts`, `server-instructions.ts`), `application/` (`publish-preview.ts`, `publish.ts`, `execute-instagram-action.ts`, `preview-registry.ts`...) and `infrastructure/config.ts`. It calls the service's HTTP.
 
@@ -57,6 +57,9 @@ Publishing flow: the use case validates the media and the caption → the quota 
 ## Decisions and pitfalls
 
 - **No scheduling.** `published=false` with `scheduled_publish_time` returns an error. Scheduling is the responsibility of each project (cron or queue), not of the gateway.
+- **Deletion is irreversible.** `DELETE /{ig-media-id}` needs `instagram_manage_contents`; a carousel is deleted whole by the container id, never by a child. It is not retried and it is recorded as its own `media_deleted` event in the JSONL. In the MCP it requires `confirm: true`.
+- **Stories are ephemeral.** `GET /{ig-user-id}/stories` only returns the last 24 h, omits `media_url` on videos with copyrighted audio and never includes Live Video. The API cannot add them to highlights.
+- **Comment replies are their own endpoint.** `GET`/`POST /{ig-comment-id}/replies` list and create replies on a comment without changing what `reply_comment` (which comments on the piece) does. Meta does not accept replies to replies or to hidden comments.
 - **Retries only before publishing.** The retries (0 s, 5 s, 20 s) cover only failures before `media_publish`. After publishing, it is never retried.
 - **Container failure detail.** The container is polled with `status_code,status`; when `status_code` is `ERROR`, `status` is Meta's error subcode. It goes into the message and into `subcode`, so HTTP, CLI, MCP and the caller's `result.json` show why. Meanings live in `domain/ContainerStatus.ts` and cover only documented subcodes: do not invent causes Meta does not publish. Every failed publication is logged as a `publish_failed` event in the JSONL.
 - **Verifying an unknown result.** If `media_publish` fails, the gateway checks the account: if the publication went out, it responds as published with `recovered: true`. Do not retry blindly.

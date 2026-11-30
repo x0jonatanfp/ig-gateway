@@ -100,6 +100,48 @@ describe("HTTP client routes and bodies", () => {
     );
   });
 
+  it("delete: DELETE /v1/media/:id with project", async () => {
+    const { impl, calls } = fakeFetch({ body: { id: "1797", deleted: true } });
+    const gateway = createHttpIgGateway(config, { fetchImpl: impl });
+    await gateway.deleteMedia("/p", "1797");
+    expect(calls[0]?.url).toBe("http://127.0.0.1:4005/v1/media/1797?project=%2Fp");
+    expect(calls[0]?.init.method).toBe("DELETE");
+  });
+
+  it("stories and replies: routes with project and ids", async () => {
+    const { impl, calls } = fakeFetch({ body: [] });
+    const gateway = createHttpIgGateway(config, { fetchImpl: impl });
+    await gateway.listStories("/p", 10);
+    await gateway.listReplies("/p", "comment-1");
+    await gateway.replyToComment("/p", "comment-1", "Gracias");
+    expect(calls[0]?.url).toBe(
+      "http://127.0.0.1:4005/v1/stories?project=%2Fp&limit=10",
+    );
+    expect(calls[1]?.url).toBe(
+      "http://127.0.0.1:4005/v1/comments/comment-1/replies?project=%2Fp",
+    );
+    expect(calls[2]?.url).toBe(
+      "http://127.0.0.1:4005/v1/comments/comment-1/replies",
+    );
+    expect(calls[2]?.init.method).toBe("POST");
+    expect(JSON.parse(String(calls[2]?.init.body))).toEqual({
+      project: "/p",
+      text: "Gracias",
+    });
+  });
+
+  it("moderation: unhide, delete and open or close comments by action", async () => {
+    const { impl, calls } = fakeFetch({ body: { id: "comment-1" } });
+    const gateway = createHttpIgGateway(config, { fetchImpl: impl });
+    await gateway.unhideComment("/p", "comment-1");
+    await gateway.deleteComment("/p", "comment-1");
+    await gateway.setComments("/p", "1797", false);
+    expect(JSON.parse(String(calls[0]?.init.body))).toMatchObject({ action: "unhide" });
+    expect(JSON.parse(String(calls[1]?.init.body))).toMatchObject({ action: "delete" });
+    expect(calls[2]?.url).toBe("http://127.0.0.1:4005/v1/media/1797/comments");
+    expect(JSON.parse(String(calls[2]?.init.body))).toMatchObject({ action: "close" });
+  });
+
   it("publish: audio of a reel goes in the body", async () => {
     const { impl, calls } = fakeFetch({
       status: 201,

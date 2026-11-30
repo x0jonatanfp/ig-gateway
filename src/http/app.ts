@@ -1,5 +1,5 @@
 import express, { type Request, type Response, type NextFunction } from 'express';
-import { CheckAccount, DiscoverAccount, GetActiveHours, GetInsights, GetQuota, ListMedia, ModerateComment, PublishMedia, PublishStory, SearchAudio } from '../application/index.js';
+import { CheckAccount, DeleteMedia, DiscoverAccount, GetActiveHours, GetInsights, GetQuota, ListMedia, ListReplies, ListStories, ModerateComment, PublishMedia, PublishStory, ReplyToComment, SearchAudio } from '../application/index.js';
 import type { MediaInput, InstagramGatewayPort, MediaStagingPort, AccountResolverPort, PublicationLogPort } from '../domain/index.js';
 import { PublicationError } from '../domain/PublicationError.js';
 import { toPublicAccount } from '../domain/Account.js';
@@ -81,6 +81,27 @@ export function createApp(dependencies: HttpDependencies) {
     pathString(request.params.username),
     queryString(request.query.envFile),
     queryString(request.query.limit) === undefined ? undefined : Number(queryString(request.query.limit)),
+  )));
+  app.delete('/v1/media/:id', asyncRoute(async (request) => new DeleteMedia(dependencies.gateway, dependencies.resolver, dependencies.log).execute(
+    requiredProject(request),
+    pathString(request.params.id),
+    queryString(request.query.envFile),
+  )));
+  app.get('/v1/stories', asyncRoute(async (request) => new ListStories(dependencies.gateway, dependencies.resolver).execute(
+    requiredProject(request),
+    queryString(request.query.envFile),
+    queryString(request.query.limit) === undefined ? undefined : Number(queryString(request.query.limit)),
+  )));
+  app.get('/v1/comments/:id/replies', asyncRoute(async (request) => new ListReplies(dependencies.gateway, dependencies.resolver).execute(
+    requiredProject(request),
+    pathString(request.params.id),
+    queryString(request.query.envFile),
+  )));
+  app.post('/v1/comments/:id/replies', asyncRoute(async (request) => new ReplyToComment(dependencies.gateway, dependencies.resolver).execute(
+    requiredProject(request),
+    pathString(request.params.id),
+    request.body.text ?? '',
+    queryString(request.body.envFile),
   )));
   app.get('/v1/media/:id/insights', asyncRoute(async (request) => new GetInsights(dependencies.gateway, dependencies.resolver).execute(
     requiredProject(request),

@@ -117,7 +117,30 @@ export function createFakeGateway() {
       },
     ]),
     replyComment: vi.fn(async () => ({ id: "comment-2", text: "Gracias" })),
+    replyToComment: vi.fn(async () => ({ id: "comment-3", text: "Gracias" })),
     hideComment: vi.fn(async () => ({ id: "comment-1", hidden: true })),
+    unhideComment: vi.fn(async () => ({ id: "comment-1", hidden: false })),
+    deleteComment: vi.fn(async () => ({ id: "comment-1" })),
+    setComments: vi.fn(async () => ({ id: "20000000000000002" })),
+    deleteMedia: vi.fn(async () => ({ id: "20000000000000002", deleted: true })),
+    listStories: vi.fn(async () => [
+      {
+        id: "40000000000000004",
+        mediaType: "VIDEO",
+        mediaProductType: "STORY",
+        permalink: "https://www.instagram.com/stories/example_studio/EXAMPLE/",
+        timestamp: "2026-11-30T09:00:00+0000",
+        thumbnailUrl: "https://cdn.example/story.jpg",
+      },
+    ]),
+    listReplies: vi.fn(async () => [
+      {
+        id: "comment-2",
+        username: "example_studio",
+        text: "Gracias",
+        createdAt: "2026-11-30T10:00:00+0000",
+      },
+    ]),
     publish: vi.fn(async (input: { dryRun: boolean; type: string }) => ({
       id: input.dryRun ? "dry-run-1794236399481" : "publication-1797",
       status: input.dryRun ? "created" : "published",

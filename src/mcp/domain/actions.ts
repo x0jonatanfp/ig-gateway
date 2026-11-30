@@ -24,6 +24,8 @@ export const ACTION_PARAMS: Record<string, ActionParamSpec> = {
   insights: { required: ["media_id"], optional: ["project"], writes: false },
   active_hours: { required: [], optional: ["project", "timezone"], writes: false },
   comments: { required: ["media_id"], optional: ["project"], writes: false },
+  replies: { required: ["comment_id"], optional: ["project"], writes: false },
+  stories: { required: [], optional: ["project", "limit"], writes: false },
   discover: {
     required: ["username"],
     optional: ["project", "limit"],
@@ -74,6 +76,36 @@ export const ACTION_PARAMS: Record<string, ActionParamSpec> = {
   },
   hide_comment: {
     required: ["comment_id"],
+    optional: ["project", "confirm"],
+    writes: true,
+  },
+  unhide_comment: {
+    required: ["comment_id"],
+    optional: ["project", "confirm"],
+    writes: true,
+  },
+  delete_comment: {
+    required: ["comment_id"],
+    optional: ["project", "confirm"],
+    writes: true,
+  },
+  open_comments: {
+    required: ["media_id"],
+    optional: ["project", "confirm"],
+    writes: true,
+  },
+  close_comments: {
+    required: ["media_id"],
+    optional: ["project", "confirm"],
+    writes: true,
+  },
+  reply_to_comment: {
+    required: ["comment_id", "text"],
+    optional: ["project", "confirm"],
+    writes: true,
+  },
+  delete_media: {
+    required: ["media_id"],
     optional: ["project", "confirm"],
     writes: true,
   },

@@ -20,7 +20,12 @@ un servidor MCP para agentes.
   los últimos 30 días, en la zona horaria que pidas.
 - Busca en la biblioteca de audio de Instagram (música de Meta o sonidos
   originales) y adjunta una pista al publicar un reel.
-- Lista, responde y oculta comentarios.
+- Lista, responde, oculta, vuelve a mostrar y borra comentarios; abre o cierra
+  los de una pieza.
+- Lista las historias activas (24 h) y las respuestas de un comentario, y
+  responde a ese comentario.
+- Borra por API una pieza publicada: post, carrusel, reel o historia. Es
+  irreversible y no se reintenta.
 - Lee los datos públicos (perfil, contadores y hasta 100 piezas) de **otra**
   cuenta Business/Creator mediante Business Discovery.
 - Usa un flujo de publicación en dos pasos (vista previa y confirmación) para que
@@ -33,8 +38,8 @@ Hexagonal, con las dependencias hacia dentro:
 | Directorio | Contenido |
 | --- | --- |
 | `src/domain/` | Entidades, errores y puertos (`Account`, `MediaItem`, `Publication`, `PublicationError`, `ports.ts`). Lógica pura: sin E/S, sin config, sin logger. |
-| `src/application/` | Casos de uso que solo hablan con esos puertos: `PublishMedia`, `PublishStory`, `CheckAccount`, `GetQuota`, `ListMedia`, `GetInsights`, `GetActiveHours`, `DiscoverAccount`, `ModerateComment`, `SweepStaging`. |
-| `src/infrastructure/` | Adaptadores, la única capa que toca red, disco o Meta: `GraphClient` (Graph API), `DiskMediaStaging` (copias preparadas), `EnvAccountResolver` (registro de cuentas), `JsonlPublicationLog` (registro de publicaciones), `Logger`. |
+| `src/application/` | Casos de uso que solo hablan con esos puertos: `PublishMedia`, `PublishStory`, `CheckAccount`, `GetQuota`, `ListMedia`, `GetInsights`, `GetActiveHours`, `DiscoverAccount`, `ModerateComment`, `DeleteMedia`, `ListStories`, `ListReplies`, `ReplyToComment`, `SweepStaging`. |
+| `src/infrastructure/` | Adaptadores, la única capa que toca red, disco o Meta: `GraphClient` (operaciones de la Graph API), `GraphTransport` (HTTP, freno de llamadas y traducción de errores), `DiskMediaStaging` (copias preparadas), `EnvAccountResolver` (registro de cuentas), `JsonlPublicationLog` (registro de publicaciones), `Logger`. |
 | `src/http/`, `src/cli/`, `src/mcp/` | Tres adaptadores de entrada. Cada uno es un composition root que conecta la infraestructura con los casos de uso. |
 
 El servidor MCP repite la misma separación (`src/mcp/domain`, `application`,
@@ -55,15 +60,23 @@ El servidor expone una única tool, `instagram`, con `action` más `params`:
 | `insights` | lectura | Métricas de una pieza (`media_id`). |
 | `active_hours` | lectura | Media de seguidores en línea por hora (últimos 30 días) en la `timezone` pedida. |
 | `comments` | lectura | Comentarios de una pieza. |
+| `replies` | lectura | Respuestas de un comentario. |
+| `stories` | lectura | Historias activas (Meta solo las guarda 24 h). |
 | `discover` | lectura | Datos públicos de otra cuenta Business/Creator. |
 | `publication_status` | lectura | Estado de una publicación por su id del gateway. |
 | `publish_preview` | escritura | Dry run: valida el media y devuelve un `preview_id`. |
 | `publish` | escritura | Publica una vista previa creada en el mismo proceso. |
-| `reply_comment` | escritura | Responde a un comentario. |
+| `reply_comment` | escritura | Comenta en una pieza. |
+| `reply_to_comment` | escritura | Responde a un comentario concreto (`/replies`). |
 | `hide_comment` | escritura | Oculta un comentario. |
+| `unhide_comment` | escritura | Vuelve a mostrar un comentario oculto. |
+| `delete_comment` | escritura | Borra un comentario. Irreversible. |
+| `open_comments` | escritura | Vuelve a permitir comentarios en una pieza. |
+| `close_comments` | escritura | Cierra los comentarios de una pieza. |
+| `delete_media` | escritura | Borra un post, carrusel, reel o historia. Irreversible. |
 
-Ninguna de las cuatro acciones de escritura se ejecuta sin `confirm: true`
-explícito. Además, `publish` exige el `preview_id` que devolvió
+Ninguna acción de escritura se ejecuta sin `confirm: true` explícito, y
+`delete_media` no adivina: necesita el `media_id` que devuelve `media`. Además, `publish` exige el `preview_id` que devolvió
 `publish_preview` **en el mismo proceso** y contenido idéntico (tipo, media,
 caption y opciones se resumen con SHA-256; cualquier cambio anula la vista
 previa).
@@ -87,7 +100,9 @@ token de Página, `/me` es la Página, no la cuenta de Instagram.
 ### 3. Permisos
 
 `instagram_basic`, `instagram_content_publish`, `instagram_manage_comments`,
-`instagram_manage_insights`, `pages_show_list` y `pages_read_engagement`. Leer
+`instagram_manage_insights`, `instagram_manage_contents`, `pages_show_list` y
+`pages_read_engagement`. `instagram_manage_contents` es el que permite borrar
+una pieza publicada; sin él Meta contesta `PERMISSION` y no se borra nada. Leer
 mensajes exigiría además `instagram_manage_messages` (y activar el acceso a
 mensajes en los ajustes de la cuenta de Instagram).
 
@@ -232,9 +247,11 @@ que funciona desde cualquier directorio.
   `audio_configuration` al crear el contenedor. `audio_name` es otra cosa: la
   etiqueta del audio original del propio vídeo.
 - **No hay programación** (`published=false` con `scheduled_publish_time`
-  devuelve HTTP 500, código 1), ni borradores, ni borrado por API: la
-  programación es del cron o la cola de cada proyecto, y lo publicado se quita a
-  mano en la app.
+  devuelve HTTP 500, código 1) ni borradores: la programación es del cron o la
+  cola de cada proyecto. Borrar **sí** se puede con `DELETE /<ig-media-id>` y
+  exige `instagram_manage_contents`; un carrusel se borra entero por el id del
+  contenedor, no por el de un hijo, y no se puede deshacer. Las historias duran
+  24 h y la API no permite añadirlas a destacadas: eso se hace a mano en la app.
 - `is_paid_partnership` y `branded_content_sponsor_ids` devuelven 400
   (subcódigo 2207109).
 - Cuota de publicación: 100 piezas cada 24 h por cuenta.
@@ -362,6 +379,23 @@ Por HTTP: `GET /v1/audio?project=…&audio_type=music&search_query=…&limit=…
 está de moda. Cada resultado trae el `audioId`, el título, el artista o la
 cuenta, la duración y un enlace de previsualización. Pasa ese `audioId` (con
 `audioVolume` y `videoVolume` si la mezcla lo necesita) al publicar un reel.
+
+Borrar una pieza (irreversible), listar historias y manejar las respuestas de un
+comentario:
+
+```bash
+node dist/cli/index.js delete-media --project /ruta/al/proyecto --media 1797 --json
+node dist/cli/index.js stories --project /ruta/al/proyecto --limit 10 --json
+node dist/cli/index.js replies --project /ruta/al/proyecto --comment 1789 --json
+node dist/cli/index.js replies --project /ruta/al/proyecto --comment 1789 --text "Gracias" --json
+```
+
+Lo mismo por HTTP: `DELETE /v1/media/:id?project=…`,
+`GET /v1/stories?project=…&limit=…` y
+`GET`/`POST /v1/comments/:id/replies?project=…` (el `POST` lleva `text` en el
+cuerpo). Cada borrado queda en `publications.jsonl` como evento `media_deleted`.
+En historias de vídeo con audio con derechos, Meta omite `mediaUrl` y solo
+devuelve `thumbnailUrl`.
 
 Por HTTP: `GET /v1/account/active-hours?project=…&timezone=…` (UTC si no se
 pasa `timezone`; una zona que no existe da `INVALID_REQUEST`). Devuelve la media

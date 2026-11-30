@@ -123,6 +123,24 @@ export interface CommentRecord {
   hidden?: boolean;
 }
 
+/** Historia activa de la cuenta (GET /v1/stories): Meta solo las da 24 h. */
+export interface StoryRecord {
+  id: string;
+  mediaType?: string;
+  mediaProductType?: string;
+  permalink?: string;
+  timestamp?: string;
+  /** Meta la omite en vídeos con audio con derechos de autor. */
+  mediaUrl?: string;
+  thumbnailUrl?: string;
+}
+
+/** Resultado de borrar una pieza: irreversible. */
+export interface DeletedMediaRecord {
+  id: string;
+  deleted: boolean;
+}
+
 export interface PublishRequestInput {
   project: string;
   media: readonly string[];
@@ -172,6 +190,25 @@ export interface IgGatewayPort {
     text: string,
   ): Promise<CommentRecord>;
   hideComment(project: string, commentId: string): Promise<CommentRecord>;
+  unhideComment(project: string, commentId: string): Promise<CommentRecord>;
+  deleteComment(project: string, commentId: string): Promise<CommentRecord>;
+  /** Abre o cierra los comentarios de una pieza (`comment_enabled`). */
+  setComments(
+    project: string,
+    mediaId: string,
+    enabled: boolean,
+  ): Promise<CommentRecord>;
+  deleteMedia(project: string, mediaId: string): Promise<DeletedMediaRecord>;
+  listStories(project: string, limit?: number): Promise<readonly StoryRecord[]>;
+  listReplies(
+    project: string,
+    commentId: string,
+  ): Promise<readonly CommentRecord[]>;
+  replyToComment(
+    project: string,
+    commentId: string,
+    text: string,
+  ): Promise<CommentRecord>;
   publish(input: PublishRequestInput): Promise<PublicationRecord>;
 }
 

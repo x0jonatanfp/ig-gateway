@@ -13,6 +13,15 @@ describe('CLI', () => {
   it('returns JSON usage errors with exit code 2', async () => { const result = await runCli(['unknown', '--json']); expect(result.code).toBe(2); expect(JSON.parse(result.stderr)).toMatchObject({ code: 'INVALID_REQUEST' }); });
   it('requires media and project safely', async () => { const result = await runCli(['publish', '--json']); expect(result.code).toBe(2); expect(result.stderr).toContain('media'); });
 
+  it('requires the id of the piece to delete and of the comment to read', async () => {
+    const deleting = await runCli(['delete-media', '--project', '/tmp', '--json']);
+    expect(deleting.code).toBe(2);
+    expect(deleting.stderr).toContain('media');
+    const replies = await runCli(['replies', '--project', '/tmp', '--json']);
+    expect(replies.code).toBe(2);
+    expect(replies.stderr).toContain('comment');
+  });
+
   it('exits with code 1 and the real message on validation INVALID_REQUEST', async () => {
     // `discover` valida el username antes de resolver la cuenta: ni red ni .env.
     const result = await runCli(['discover', '--project', '/tmp', '--username', 'no vale!', '--json']);

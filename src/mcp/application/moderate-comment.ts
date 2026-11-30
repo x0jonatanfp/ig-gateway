@@ -51,3 +51,75 @@ export async function hideComment(
   const comment = await deps.gateway.hideComment(resolved.project, commentId);
   return ok(`Comentario ${comment.id} oculto.`);
 }
+
+/** Vuelve a mostrar un comentario oculto. */
+export async function unhideComment(
+  deps: UseCaseDeps,
+  params: Record<string, unknown>,
+): Promise<ToolOutcome> {
+  const denied = requireConfirm(params, "unhide_comment");
+  if (denied) return denied;
+  const resolved = resolveProject(params, deps.defaultProject);
+  if (!resolved.ok) return resolved.outcome;
+  const commentId = str(params, "comment_id");
+  if (!commentId) return fail("comment_id es obligatorio.");
+  const comment = await deps.gateway.unhideComment(
+    resolved.project,
+    commentId,
+  );
+  return ok(`Comentario ${comment.id} visible otra vez.`);
+}
+
+/** Borra un comentario. Irreversible: exige `confirm: true`. */
+export async function deleteComment(
+  deps: UseCaseDeps,
+  params: Record<string, unknown>,
+): Promise<ToolOutcome> {
+  const denied = requireConfirm(params, "delete_comment");
+  if (denied) return denied;
+  const resolved = resolveProject(params, deps.defaultProject);
+  if (!resolved.ok) return resolved.outcome;
+  const commentId = str(params, "comment_id");
+  if (!commentId) return fail("comment_id es obligatorio.");
+  const comment = await deps.gateway.deleteComment(
+    resolved.project,
+    commentId,
+  );
+  return ok(`Comentario ${comment.id} borrado. No se puede recuperar.`);
+}
+
+/** Abre los comentarios de una pieza (`comment_enabled=true`). */
+export async function openComments(
+  deps: UseCaseDeps,
+  params: Record<string, unknown>,
+): Promise<ToolOutcome> {
+  return setComments(deps, params, true);
+}
+
+/** Cierra los comentarios de una pieza (`comment_enabled=false`). */
+export async function closeComments(
+  deps: UseCaseDeps,
+  params: Record<string, unknown>,
+): Promise<ToolOutcome> {
+  return setComments(deps, params, false);
+}
+
+async function setComments(
+  deps: UseCaseDeps,
+  params: Record<string, unknown>,
+  enabled: boolean,
+): Promise<ToolOutcome> {
+  const action = enabled ? "open_comments" : "close_comments";
+  const denied = requireConfirm(params, action);
+  if (denied) return denied;
+  const resolved = resolveProject(params, deps.defaultProject);
+  if (!resolved.ok) return resolved.outcome;
+  const mediaId = str(params, "media_id");
+  if (!mediaId) return fail("media_id es obligatorio.");
+  await deps.gateway.setComments(resolved.project, mediaId, enabled);
+  return ok(
+    enabled
+      ? `Comentarios abiertos en la pieza ${mediaId}.`
+      : `Comentarios cerrados en la pieza ${mediaId}.`,
+  );
+}

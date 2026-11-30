@@ -1,36 +1,14 @@
-import { appendFile, readFile, writeFile } from 'node:fs/promises';
-import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import type { Account } from '../../domain/Account.js';
 import type { Publication } from '../../domain/Publication.js';
 import { createQuota, type Quota } from '../../domain/Quota.js';
-import { PublicationError, invalidRequestError, type PublicationErrorCode } from '../../domain/PublicationError.js';
-import type { Comment, DiscoveredAccount, DiscoveredMedia, Insight, InstagramGatewayPort, InstagramMediaItem, PublishRequest } from '../../domain/ports.js';
+import { PublicationError, invalidRequestError } from '../../domain/PublicationError.js';
+import type { Comment, DeletedMedia, DiscoveredAccount, DiscoveredMedia, Insight, InstagramGatewayPort, InstagramMediaItem, InstagramStory, PublishRequest } from '../../domain/ports.js';
 import type { OnlineFollowersDay } from '../../domain/ActiveHours.js';
 import { DEFAULT_AUDIO_LIMIT, MAX_AUDIO_LIMIT, validateAudioVolume, type AudioTrack, type AudioType } from '../../domain/Audio.js';
 import { containerFailureDetail, containerFailureSubcode } from '../../domain/ContainerStatus.js';
 import { appLogger } from '../logging/Logger.js';
-
-interface GraphErrorBody { error?: { message?: string; code?: number; error_subcode?: number; fbtrace_id?: string; is_transient?: boolean }; }
-interface GraphResponse {
-  id?: string;
-  username?: string;
-  name?: string;
-  media_count?: number;
-  followers_count?: number;
-  biography?: string;
-  website?: string;
-  status_code?: string;
-  /** Con `status_code` en `ERROR`, Meta pone aquí el subcódigo del fallo. */
-  status?: string | number;
-  quota_usage?: number;
-  config?: { quota_total?: number; quota_duration?: number };
-  comments?: { data?: Comment[] };
-  data?: Array<Record<string, unknown>>;
-  audio?: Array<Record<string, unknown>>;
-  paging?: { next?: string; cursors?: { after?: string } };
-  business_discovery?: Record<string, unknown> & { media?: { data?: Array<Record<string, unknown>>; paging?: { cursors?: { after?: string } } } };
-}
+import { GraphTransport, type GraphResponse, type RequestMethod } from './GraphTransport.js';
 
 export interface GraphClientOptions {
   version?: string;
@@ -50,8 +28,6 @@ export interface GraphClientOptions {
   mediaRetryDelayMs?: number;
 }
 
-type RequestMethod = 'GET' | 'POST' | 'DELETE';
-
 /** Perfil de sondeo del contenedor: una foto está lista casi siempre al primer intento. */
 interface PollProfile {
   intervalMs: number;
@@ -63,33 +39,29 @@ interface PollProfile {
 export const DEFAULT_GRAPH_VERSION = 'v27.0';
 
 export class GraphClient implements InstagramGatewayPort {
-  private readonly baseUrl: string;
-  private readonly version: string;
-  private readonly fetcher: typeof fetch;
+  private readonly transport: GraphTransport;
   private readonly dryRun: boolean;
   private readonly sleep: (milliseconds: number) => Promise<void>;
   private readonly quotaTtlMs: number;
   private readonly imagePolls: PollProfile;
   private readonly videoPolls: PollProfile;
   private readonly quotaCache = new Map<string, { quota: Quota; at: number }>();
-  private readonly maxCallsPerMinute: number;
   private readonly now: () => number;
-  /** Marcas de tiempo de las llamadas a Meta (ventana móvil de 1 minuto). */
-  private readonly callTimes: number[] = [];
-  /** Ruta del registro compartido de llamadas; sin ella solo se cuenta en memoria. */
-  private readonly callsLogPath?: string;
-  private callsSinceCompaction = 0;
-  /** Llamadas de este proceso aún no confirmadas en el registro compartido. */
-  private readonly pendingCalls: number[] = [];
   private readonly mediaAttempts: number;
   private readonly mediaRetryDelayMs: number;
 
   constructor(options: GraphClientOptions = {}) {
-    this.version = options.version ?? process.env.IG_GRAPH_VERSION ?? DEFAULT_GRAPH_VERSION;
-    // Un solo flujo: Instagram API con Facebook Login (token de Página). Es el
-    // único donde existen Business Discovery y el resto de lecturas de terceros.
-    this.baseUrl = options.baseUrl ?? 'https://graph.facebook.com';
-    this.fetcher = options.fetcher ?? fetch;
+    // Todo lo que habla con Meta —token, freno de llamadas, contador y
+    // traducción de errores— vive en GraphTransport.
+    this.transport = new GraphTransport({
+      ...(options.version === undefined ? {} : { version: options.version }),
+      ...(options.fetcher === undefined ? {} : { fetcher: options.fetcher }),
+      ...(options.baseUrl === undefined ? {} : { baseUrl: options.baseUrl }),
+      ...(options.maxCallsPerMinute === undefined ? {} : { maxCallsPerMinute: options.maxCallsPerMinute }),
+      ...(options.now === undefined ? {} : { now: options.now }),
+      ...(options.callsLogPath === undefined ? {} : { callsLogPath: options.callsLogPath }),
+      ...(options.sleep === undefined ? {} : { sleep: options.sleep }),
+    });
     // Sondeo adaptativo: se pregunta poco al principio y se espacía. Las fotos
     // están listas en uno o dos intentos; los vídeos tardan minutos.
     this.imagePolls = {
@@ -104,15 +76,7 @@ export class GraphClient implements InstagramGatewayPort {
     };
     // La cuota cambia despacio: se cachea para no preguntarla en cada publicación.
     this.quotaTtlMs = options.quotaTtlMs ?? Number(process.env.IG_QUOTA_TTL_MS ?? 5 * 60_000);
-    // Freno suave: si se pasa el tope, se espera en vez de fallar. Una
-    // publicación normal gasta ~3 llamadas, así que 30/min no se nota nunca.
-    this.maxCallsPerMinute = options.maxCallsPerMinute ?? Number(process.env.IG_MAX_CALLS_PER_MINUTE ?? 30);
     this.now = options.now ?? Date.now;
-    // Registro compartido de llamadas: el CLI arranca un proceso por ejecución,
-    // así que un contador solo en memoria mentiría entre ejecuciones. Solo se
-    // escribe si hay ruta configurada (los tests y las pruebas no lo tocan).
-    const callsLogPath = options.callsLogPath ?? process.env.IG_CALLS_LOG;
-    if (callsLogPath !== undefined) this.callsLogPath = callsLogPath;
     this.dryRun = options.dryRun ?? process.env.IG_DRY_RUN === '1';
     this.sleep = options.sleep ?? ((milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)));
     // Meta no recibe el fichero: se descarga él la URL pública y, con la
@@ -125,62 +89,11 @@ export class GraphClient implements InstagramGatewayPort {
 
   /** Llamadas hechas a Meta en el último minuto (para diagnosticar el cupo). */
   getCallStats(): { callsLastHour: number; callsLastMinute: number; maxCallsPerMinute: number } {
-    const now = this.now();
-    const persisted = this.readPersistedCalls();
-    const inWindow = (times: readonly number[], windowMs: number): number => times.filter((at) => now - at < windowMs && at <= now).length;
-    // Si el registro no se puede leer, se cuenta solo este proceso.
-    const times = persisted === null ? this.callTimes : [...persisted, ...this.pendingCalls];
-    return {
-      callsLastHour: inWindow(times, 60 * 60_000),
-      callsLastMinute: inWindow(times, 60_000),
-      maxCallsPerMinute: this.maxCallsPerMinute,
-    };
+    return this.transport.getCallStats();
   }
 
-  /** Timestamps de llamadas del registro compartido (null si no se puede leer). */
-  private readPersistedCalls(): number[] | null {
-    if (this.callsLogPath === undefined) return null;
-    try {
-      return readFileSync(this.callsLogPath, 'utf8')
-        .split('\n')
-        .filter(Boolean)
-        .map(Number)
-        .filter((value) => Number.isFinite(value));
-    } catch {
-      return null;
-    }
-  }
-
-  private persistCall(at: number): void {
-    if (this.callsLogPath === undefined) return;
-    this.callsSinceCompaction += 1;
-    this.pendingCalls.push(at);
-    void appendFile(this.callsLogPath, `${at}\n`, 'utf8')
-      .then(() => {
-        const index = this.pendingCalls.indexOf(at);
-        if (index >= 0) this.pendingCalls.splice(index, 1);
-        if (this.callsSinceCompaction >= 1_000) {
-          this.callsSinceCompaction = 0;
-          return this.compactCallsLog();
-        }
-        return undefined;
-      })
-      .catch(() => undefined);
-  }
-
-  /** El registro no debe crecer sin fin: se deja solo la última hora. */
-  private async compactCallsLog(): Promise<void> {
-    if (this.callsLogPath === undefined) return;
-    try {
-      const cutoff = this.now() - 60 * 60_000;
-      const keep = ((await readFile(this.callsLogPath, 'utf8')).split('\n'))
-        .filter(Boolean)
-        .map(Number)
-        .filter((value) => Number.isFinite(value) && value >= cutoff);
-      await writeFile(this.callsLogPath, keep.length > 0 ? `${keep.join('\n')}\n` : '', 'utf8');
-    } catch {
-      // El registro es diagnóstico: nunca debe romper una publicación.
-    }
+  private request<T extends GraphResponse>(account: Account, path: string, params: Record<string, string>, method: RequestMethod = 'GET'): Promise<T> {
+    return this.transport.request<T>(account, path, params, method);
   }
 
   async checkAccount(account: Account): Promise<Account> {
@@ -385,6 +298,66 @@ export class GraphClient implements InstagramGatewayPort {
     const params: Record<string, string> = action === 'reply' ? { message: value ?? '' } : { hide: String(action === 'hide') };
     const result = await this.request<GraphResponse>(account, endpoint, params, 'POST');
     return { id: result.id ?? mediaId, text: value ?? '', username: '', createdAt: new Date().toISOString(), ...(action === 'hide' || action === 'unhide' ? { hidden: action === 'hide' } : {}) };
+  }
+
+  /**
+   * Borra una pieza (post, carrusel, reel o historia) con su id. Meta exige
+   * `instagram_manage_contents`; un carrusel se borra entero por el id del
+   * contenedor, nunca por el de un hijo. Es irreversible y no se reintenta.
+   */
+  async deleteMedia(account: Account, mediaId: string): Promise<DeletedMedia> {
+    const response = await this.request<GraphResponse>(account, `/${mediaId}`, {}, 'DELETE');
+    return { id: response.deleted_id ?? mediaId, deleted: response.success !== false };
+  }
+
+  /** Historias activas (Meta solo las devuelve durante 24 h). */
+  async listStories(account: Account, limit = 25): Promise<readonly InstagramStory[]> {
+    const cap = Math.min(limit, 100);
+    const items: InstagramStory[] = [];
+    let after = '';
+    for (let page = 0; page < 10; page += 1) {
+      // `media_url` se omite si el vídeo lleva audio con derechos: puede faltar.
+      const params: Record<string, string> = { fields: 'id,media_type,media_product_type,permalink,timestamp,media_url,thumbnail_url', limit: String(cap) };
+      if (after) params.after = after;
+      const response = await this.request<GraphResponse>(account, `/${account.id}/stories`, params);
+      for (const entry of response.data ?? []) {
+        const id = typeof entry.id === 'string' ? entry.id : undefined;
+        if (!id) continue;
+        items.push({
+          id,
+          ...(typeof entry.media_type === 'string' ? { mediaType: entry.media_type } : {}),
+          ...(typeof entry.media_product_type === 'string' ? { mediaProductType: entry.media_product_type } : {}),
+          ...(typeof entry.permalink === 'string' ? { permalink: entry.permalink } : {}),
+          ...(typeof entry.timestamp === 'string' ? { timestamp: entry.timestamp } : {}),
+          ...(typeof entry.media_url === 'string' ? { mediaUrl: entry.media_url } : {}),
+          ...(typeof entry.thumbnail_url === 'string' ? { thumbnailUrl: entry.thumbnail_url } : {}),
+        });
+      }
+      after = response.paging?.cursors?.after ?? '';
+      if (!response.paging?.next || !after || items.length >= cap) break;
+    }
+    return items.slice(0, cap);
+  }
+
+  /** Respuestas de un comentario (solo vale con comentarios de primer nivel y no borrados). */
+  async listReplies(account: Account, commentId: string): Promise<readonly Comment[]> {
+    const response = await this.request<GraphResponse>(account, `/${commentId}/replies`, { fields: 'id,text,username,timestamp' });
+    return (response.data ?? []).flatMap((entry) => {
+      const id = typeof entry.id === 'string' ? entry.id : undefined;
+      if (!id) return [];
+      return [{
+        id,
+        text: typeof entry.text === 'string' ? entry.text : '',
+        username: typeof entry.username === 'string' ? entry.username : '',
+        createdAt: typeof entry.timestamp === 'string' ? entry.timestamp : '',
+      } satisfies Comment];
+    });
+  }
+
+  /** Responde a un comentario concreto (no crea uno nuevo en la pieza). */
+  async replyToComment(account: Account, commentId: string, text: string): Promise<Comment> {
+    const response = await this.request<GraphResponse>(account, `/${commentId}/replies`, { message: text }, 'POST');
+    return { id: response.id ?? commentId, text, username: '', createdAt: new Date().toISOString() };
   }
 
   async getInsights(account: Account, mediaId?: string): Promise<readonly Insight[]> {
@@ -677,79 +650,6 @@ export class GraphClient implements InstagramGatewayPort {
       if (match?.id) return { outcome: 'published', mediaId: match.id };
     }
     return { outcome: 'absent' };
-  }
-
-  /**
-   * Freno suave: si en el último minuto ya se han hecho `maxCallsPerMinute`
-   * llamadas, espera a que la ventana se abra. Nunca falla por esto.
-   */
-  private async reserveCall(): Promise<void> {
-    const prune = (): void => {
-      const now = this.now();
-      while (this.callTimes.length > 0 && now - (this.callTimes[0] ?? 0) >= 60_000) this.callTimes.shift();
-    };
-    prune();
-    if (this.callTimes.length >= this.maxCallsPerMinute) {
-      const oldest = this.callTimes[0] ?? this.now();
-      // Tope de 20 s para no agotar los timeouts de quien llama (habitualmente 30 s).
-      const waitMs = Math.min(20_000, Math.max(0, oldest + 60_000 - this.now()));
-      if (waitMs > 0) {
-        appLogger.warn('call throttle', { maxCallsPerMinute: this.maxCallsPerMinute, waitMs });
-        await this.sleep(waitMs);
-      }
-      prune();
-    }
-    this.callTimes.push(this.now());
-    this.persistCall(this.now());
-  }
-
-  private async request<T extends GraphResponse>(account: Account, path: string, params: Record<string, string>, method: RequestMethod = 'GET'): Promise<T> {
-    await this.reserveCall();
-    const url = new URL(`/${this.version}${path}`, this.baseUrl);
-    const body = new URLSearchParams({ ...params, access_token: account.accessToken });
-    // GET y DELETE llevan los parámetros en la query con el token en Bearer;
-    // POST los manda en el formulario, como espera la Graph API.
-    if (method !== 'POST') for (const [key, value] of body) url.searchParams.set(key, value);
-    let response: Response;
-    try {
-      response = await this.fetcher(url, method === 'POST'
-        ? { method, body }
-        : { method, headers: { Authorization: `Bearer ${account.accessToken}` } });
-    } catch (cause) {
-      throw new PublicationError('Instagram Graph request failed before receiving a response', { code: 'REMOTE_FAILURE', retryable: true, cause });
-    }
-    let payload: T & GraphErrorBody;
-    try {
-      payload = await response.json() as T & GraphErrorBody;
-    } catch (cause) {
-      throw new PublicationError('Instagram Graph returned invalid JSON', { code: 'REMOTE_FAILURE', retryable: response.status >= 500, status: response.status, cause });
-    }
-    if (!response.ok || payload.error) throw this.mapError(response.status, payload.error);
-    return payload;
-  }
-
-  private mapError(status: number, error?: GraphErrorBody['error']): PublicationError {
-    const code = error?.code;
-    const subcode = error?.error_subcode;
-    const message = error?.message ?? 'Instagram Graph request failed';
-    let mapped: PublicationErrorCode = 'UNKNOWN';
-    let retryable = status >= 500;
-    if (code === 190) mapped = 'AUTHENTICATION';
-    else if (code === 10 || code === 200 || message.toLowerCase().includes('does not have permission')) { mapped = 'PERMISSION'; retryable = false; }
-    else if (subcode === 9007 || subcode === 9004) { mapped = 'RATE_LIMIT'; retryable = true; }
-    else if (code === 4 || code === 17 || code === 613) { mapped = 'RATE_LIMIT'; retryable = true; }
-    else if (subcode === 2207109 || subcode === 2207081) { mapped = 'INVALID_REQUEST'; retryable = false; }
-    else if (message.toLowerCase().includes('scheduled_publish_time')) { mapped = 'INVALID_REQUEST'; retryable = false; }
-    // Meta contesta "Timeout" (subcodigo 2207003) cuando se le atraganta
-    // descargar o procesar el medio. Es transitorio por definicion, pero caia en
-    // el `status === 400` de abajo y se marcaba como permanente: el 14-sep-2026
-    // dejo la cronica del storyteller sin publicar y sin un solo reintento.
-    else if (subcode === 2207003 || message.toLowerCase().includes('timeout')) { mapped = 'REMOTE_FAILURE'; retryable = true; }
-    else if (status === 400) mapped = 'INVALID_REQUEST';
-    // `is_transient` lo manda Meta: si dice que es transitorio, se reintenta
-    // (salvo autenticacion y permisos, donde reintentar no aporta nada).
-    if (error?.is_transient === true && mapped !== 'AUTHENTICATION' && mapped !== 'PERMISSION') retryable = true;
-    return new PublicationError(message, { code: mapped, ...(subcode === undefined ? {} : { subcode }), ...(error?.fbtrace_id === undefined ? {} : { fbtrace: error.fbtrace_id }), retryable, status });
   }
 }
 

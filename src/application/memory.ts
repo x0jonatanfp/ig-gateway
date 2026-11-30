@@ -2,7 +2,7 @@ import type { Account } from '../domain/Account.js';
 import type { MediaItem } from '../domain/MediaItem.js';
 import type { Publication } from '../domain/Publication.js';
 import type { Quota } from '../domain/Quota.js';
-import type { Comment, DiscoveredAccount, InstagramGatewayPort, InstagramMediaItem, MediaInput, MediaStagingPort, PublicationLogPort, PublishRequest, AccountResolverPort, Insight } from '../domain/ports.js';
+import type { Comment, DeletedMedia, DiscoveredAccount, InstagramGatewayPort, InstagramMediaItem, InstagramStory, MediaInput, MediaStagingPort, PublicationLogPort, PublishRequest, AccountResolverPort, Insight } from '../domain/ports.js';
 import { PublicationError } from '../domain/PublicationError.js';
 import type { OnlineFollowersDay } from '../domain/ActiveHours.js';
 import type { AudioTrack, AudioType } from '../domain/Audio.js';
@@ -45,6 +45,20 @@ export class MemoryGateway implements InstagramGatewayPort {
     if (action === 'hide' || action === 'unhide') comment.hidden = action === 'hide';
     if (action !== 'delete') this.comments.push(comment);
     return comment;
+  }
+  stories: InstagramStory[] = [];
+  replies: Comment[] = [];
+  deleted: string[] = [];
+  async deleteMedia(_account: Account, mediaId: string): Promise<DeletedMedia> {
+    this.deleted.push(mediaId);
+    return { id: mediaId, deleted: true };
+  }
+  async listStories(): Promise<readonly InstagramStory[]> { return this.stories; }
+  async listReplies(): Promise<readonly Comment[]> { return this.replies; }
+  async replyToComment(_account: Account, commentId: string, text: string): Promise<Comment> {
+    const reply: Comment = { id: `reply-${this.replies.length + 1}`, text, username: 'memory', createdAt: new Date().toISOString() };
+    this.replies.push(reply);
+    return reply;
   }
   async getInsights(): Promise<readonly Insight[]> { return this.insights; }
   onlineFollowers: OnlineFollowersDay[] = [];

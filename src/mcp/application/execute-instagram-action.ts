@@ -15,9 +15,19 @@ import { discoverAccount } from "./discover-account.js";
 import { getActiveHours } from "./get-active-hours.js";
 import { getInsights } from "./get-insights.js";
 import { getQuota } from "./get-quota.js";
+import { listStories } from "./list-stories.js";
 import { listComments } from "./list-comments.js";
 import { listMedia } from "./list-media.js";
-import { hideComment, replyComment } from "./moderate-comment.js";
+import { listReplies, replyToComment } from "./comment-replies.js";
+import { deleteMedia } from "./delete-media.js";
+import {
+  closeComments,
+  deleteComment,
+  hideComment,
+  openComments,
+  replyComment,
+  unhideComment,
+} from "./moderate-comment.js";
 import { fail } from "./outcome.js";
 import { publicationStatus } from "./publication-status.js";
 import { publishPreview } from "./publish-preview.js";
@@ -37,12 +47,20 @@ const USE_CASES: Record<string, UseCase> = {
   insights: getInsights,
   active_hours: getActiveHours,
   comments: listComments,
+  replies: listReplies,
+  stories: listStories,
   discover: discoverAccount,
   publication_status: publicationStatus,
   publish_preview: publishPreview,
   publish,
   reply_comment: replyComment,
+  reply_to_comment: replyToComment,
   hide_comment: hideComment,
+  unhide_comment: unhideComment,
+  delete_comment: deleteComment,
+  open_comments: openComments,
+  close_comments: closeComments,
+  delete_media: deleteMedia,
 };
 
 /**

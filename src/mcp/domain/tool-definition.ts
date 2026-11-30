@@ -20,12 +20,14 @@ export const INSTAGRAM_TOOL_DEFINITION = {
   description:
     "Instagram through the local ig-gateway (never talks to Meta). Answers in Spanish. " +
     "Read: check(project?) resolves the account + Meta calls; quota(project?); media(project?,limit?); " +
-    "insights(media_id); active_hours(project?,timezone?) average followers online per hour (last ~30 days); comments(media_id); discover(username,project?,limit?) public data of another Business/Creator account; " +
+    "insights(media_id); active_hours(project?,timezone?) average followers online per hour (last ~30 days); comments(media_id); replies(comment_id); stories(project?,limit?) active stories (24 h only); discover(username,project?,limit?) public data of another Business/Creator account; " +
     "audio(project?,audio_type?,search_query?,limit?) Instagram audio library (music or original sounds) to attach to a reel; " +
     "publication_status(id). " +
     "Write: publish_preview(media,type?,caption?,alt_text?,user_tags?,collaborators?,location_id?,share_to_feed?,cover_url?,audio_id?,audio_volume?,video_volume?) dry run; " +
     "publish(same params + preview_id,confirm:true) requires a preview made in this same process with identical content; " +
-    "reply_comment(media_id,text,confirm:true); hide_comment(comment_id,confirm:true). " +
+    "reply_comment(media_id,text,confirm:true); reply_to_comment(comment_id,text,confirm:true); hide_comment(comment_id,confirm:true); unhide_comment(comment_id,confirm:true); " +
+    "delete_comment(comment_id,confirm:true); open_comments(media_id,confirm:true); close_comments(media_id,confirm:true); " +
+    "delete_media(media_id,confirm:true) deletes a post, carousel, reel or story forever. " +
     "project is a path whose .env has IG_ACCOUNT; falls back to IG_DEFAULT_PROJECT. Media = absolute paths that exist.",
   parameters: {
     type: "object",
@@ -48,7 +50,7 @@ export const INSTAGRAM_TOOL_DEFINITION = {
           limit: {
             type: "number",
             description:
-              "Máximo de piezas (1-100; por defecto 20; en audio 1-50, por defecto 25). Acciones: media, discover, audio.",
+              "Máximo de piezas (1-100; por defecto 20; en audio 1-50, por defecto 25; en stories 1-100, por defecto 25). Acciones: media, discover, audio, stories.",
           },
           audio_type: {
             type: "string",
@@ -141,7 +143,7 @@ export const INSTAGRAM_TOOL_DEFINITION = {
           confirm: {
             type: "boolean",
             description:
-              "true confirma la escritura real. Obligatorio en publish, reply_comment y hide_comment.",
+              "true confirma la escritura real. Obligatorio en publish, reply_comment, reply_to_comment, hide_comment, unhide_comment, delete_comment, open_comments, close_comments y delete_media.",
           },
           timezone: {
             type: "string",
@@ -151,15 +153,17 @@ export const INSTAGRAM_TOOL_DEFINITION = {
           media_id: {
             type: "string",
             description:
-              "Id de la pieza. Acciones: insights, comments, reply_comment (el comentario se responde sobre la pieza).",
+              "Id de la pieza. Acciones: insights, comments, reply_comment (crea un comentario en la pieza), open_comments, close_comments, delete_media.",
           },
           comment_id: {
             type: "string",
-            description: "Id del comentario a ocultar. Acción: hide_comment.",
+            description:
+              "Id del comentario. Acciones: replies, reply_to_comment, hide_comment, unhide_comment, delete_comment.",
           },
           text: {
             type: "string",
-            description: "Texto de la respuesta. Acción: reply_comment.",
+            description:
+              "Texto de la respuesta. Acciones: reply_comment (en la pieza) y reply_to_comment (en el comentario).",
           },
           username: {
             type: "string",
