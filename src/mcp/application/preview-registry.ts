@@ -1,5 +1,3 @@
-// Registro en memoria de ESTE proceso: un `preview_id` de otra sesión o inventado no vale.
-
 export interface PreviewRecord {
   id: string;
   hash: string;

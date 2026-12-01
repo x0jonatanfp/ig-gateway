@@ -1,7 +1,6 @@
 import { invalidRequestError } from '../domain/PublicationError.js';
 import type { AccountResolverPort, InstagramGatewayPort } from '../domain/ports.js';
 
-/** Rechazar quita a la cuenta de la pieza de otra persona: `accept` nunca se deduce del silencio. */
 export class RespondToCollaborationInvite {
   constructor(private readonly gateway: InstagramGatewayPort, private readonly resolver: AccountResolverPort) {}
   async execute(projectPath: string, mediaId: string, accept: boolean, envFile?: string) {

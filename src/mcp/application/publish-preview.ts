@@ -4,7 +4,6 @@ import type { UseCaseDeps } from "./context.js";
 import { resolveDraft } from "./draft.js";
 import { fail, ok } from "./outcome.js";
 
-/** Pide `dryRun: true` y guarda la huella para que `publish` exija este mismo contenido. */
 export async function publishPreview(
   deps: UseCaseDeps,
   params: Record<string, unknown>,

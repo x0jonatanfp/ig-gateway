@@ -1,6 +1,5 @@
 import { invalidRequestError } from './PublicationError.js';
 
-/** Meta rechaza la llamada con pieza y comentario a la vez, y no dice cuál gana. */
 export type LikeTarget = { mediaId: string } | { commentId: string };
 
 export interface LikeResult {

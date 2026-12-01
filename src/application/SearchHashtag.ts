@@ -3,12 +3,10 @@ import { MAX_UNIQUE_HASHTAGS } from '../domain/Hashtags.js';
 import { PublicationError, invalidRequestError } from '../domain/PublicationError.js';
 import type { AccountResolverPort, InstagramGatewayPort } from '../domain/ports.js';
 
-/** Con las 30 plazas llenas Meta no da código propio: se dice con esas palabras y no se reintenta. */
 export class SearchHashtag {
   constructor(private readonly gateway: InstagramGatewayPort, private readonly resolver: AccountResolverPort) {}
 
   async execute(projectPath: string, query: string, envFile?: string) {
-    // `q` va sin la almohadilla, y quien llama suele escribirla.
     const name = query.trim().replace(/^#+/, '').trim();
     if (!name) throw invalidRequestError('query is required (the hashtag name, without #)');
     const account = await this.resolver.resolve(projectPath, envFile);
@@ -19,7 +17,6 @@ export class SearchHashtag {
     }
   }
 
-  /** Meta no documenta código para el límite: se comprueba con `recently_searched_hashtags`. */
   private async explain(account: Account, name: string, error: unknown): Promise<unknown> {
     if (!(error instanceof PublicationError) || error.code === 'AUTHENTICATION') return error;
     if (error.code === 'PERMISSION') {

@@ -4,7 +4,6 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import winston from 'winston';
 
-// LOG_FILE se lee al cargar el módulo, así que se fija antes del import dinámico.
 const dir = mkdtempSync(join(tmpdir(), 'ig-gateway-log-'));
 const logFile = join(dir, 'ig-gateway.log');
 process.env.LOG_FILE = logFile;
@@ -13,13 +12,11 @@ const { logger } = await import('../src/infrastructure/logging/Logger.js');
 
 describe('Logger', () => {
   it('writes app and error to the same file, in JSON', async () => {
-    // La consola va a stderr: un aviso por stdout rompía el JSON que parsean otros proyectos.
     const consoleTransport = logger.transports.find((transport) => transport instanceof winston.transports.Console);
     expect(consoleTransport?.stderrLevels).toMatchObject({ error: true, warn: true, info: true });
 
     logger.info('[test] línea de info');
     logger.error('[test] línea de error');
-    // end() espera a que los transports emitan 'finish' antes de leer.
     await new Promise<void>((resolve) => logger.end(resolve));
 
     const lines = readFileSync(logFile, 'utf-8').trim().split('\n');

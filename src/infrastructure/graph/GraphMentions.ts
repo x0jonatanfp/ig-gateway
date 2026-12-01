@@ -4,14 +4,12 @@ import { PublicationError } from '../../domain/PublicationError.js';
 import type { Comment, InstagramMediaItem } from '../../domain/ports.js';
 import type { GraphRequest, GraphResponse } from './GraphTransport.js';
 
-/** Meta devuelve 50 por página; el tope propio evita páginas sin fin. */
 const TAGS_PAGE = 50;
 const TAGS_CAP = 100;
 const TAGS_FIELDS = 'id,permalink,caption,media_type,timestamp,username';
 const MENTIONED_MEDIA_FIELDS = 'caption,comments_count,id,like_count,media_type,media_url,timestamp,username';
 const MENTIONED_COMMENT_FIELDS = 'id,text,timestamp,like_count,media{id}';
 
-/** Este borde no manda `paging.next`, solo el cursor `after`: paginar por `next` devolvería una página. */
 export async function listTags(request: GraphRequest, account: Account, limit = TAGS_PAGE): Promise<readonly InstagramMediaItem[]> {
   const cap = Math.min(limit, TAGS_CAP);
   const items: InstagramMediaItem[] = [];
@@ -75,7 +73,6 @@ export async function getMentionedComment(request: GraphRequest, account: Accoun
   };
 }
 
-/** Meta no admite menciones en historias ni comentar piezas en las que solo te han etiquetado. */
 export async function replyToMention(request: GraphRequest, account: Account, mediaId: string, message: string, commentId?: string): Promise<Comment> {
   const params: Record<string, string> = { media_id: mediaId, message };
   if (commentId !== undefined) params.comment_id = commentId;
@@ -83,7 +80,6 @@ export async function replyToMention(request: GraphRequest, account: Account, me
   return { id: response.id ?? mediaId, text: message, username: '', createdAt: new Date().toISOString() };
 }
 
-/** `like_count` y `comments_count` llegan como número o como texto según el borde. */
 function count(value: unknown): number | undefined {
   if (typeof value === 'number') return value;
   if (typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value))) return Number(value);

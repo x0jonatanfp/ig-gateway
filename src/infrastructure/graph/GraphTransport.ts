@@ -29,7 +29,6 @@ export interface GraphResponse {
   is_comment_enabled?: boolean;
   invite_status?: string;
   media_owner_username?: string;
-  // Audio por id: este endpoint llama `_url` al cover, no `_uri`.
   audio_id?: string;
   title?: string;
   display_artist?: string;
@@ -41,10 +40,8 @@ export interface GraphResponse {
   cover_artwork_thumbnail_url?: string;
   cover_artwork_thumbnail_uri?: string;
   is_ads_eligible?: boolean;
-  /** Insights con desglose: `total_value.breakdowns[]` (typed en GraphInsights). */
   total_value?: Record<string, unknown>;
   status_code?: string;
-  /** Con `status_code` en `ERROR`, Meta pone aquí el subcódigo del fallo. */
   status?: string | number;
   quota_usage?: number;
   config?: { quota_total?: number; quota_duration?: number };
@@ -53,7 +50,6 @@ export interface GraphResponse {
   audio?: Array<Record<string, unknown>>;
   paging?: { next?: string; cursors?: { after?: string } };
   business_discovery?: Record<string, unknown> & { media?: { data?: Array<Record<string, unknown>>; paging?: { cursors?: { after?: string } } } };
-  /** Menciones expandidas en el nodo de la cuenta (`fields=mentioned_media…`). */
   mentioned_media?: Record<string, unknown>;
   mentioned_comment?: Record<string, unknown>;
   success?: boolean;
@@ -74,7 +70,6 @@ export interface GraphTransportOptions {
   sleep?: (milliseconds: number) => Promise<void>;
 }
 
-/** Salida única a Meta: URL con token, freno de llamadas, contador compartido y traducción de errores. */
 export class GraphTransport {
   private readonly baseUrl: string;
   readonly version: string;
@@ -83,21 +78,16 @@ export class GraphTransport {
   private readonly maxCallsPerMinute: number;
   private readonly now: () => number;
   private readonly callTimes: number[] = [];
-  /** Sin ruta, solo se cuenta en memoria. */
   private readonly callsLogPath?: string;
   private callsSinceCompaction = 0;
-  /** Llamadas de este proceso aún no confirmadas en el registro compartido. */
   private readonly pendingCalls: number[] = [];
 
   constructor(options: GraphTransportOptions = {}) {
     this.version = options.version ?? process.env.IG_GRAPH_VERSION ?? 'v27.0';
-    // Un solo flujo: Instagram API con Facebook Login; Business Discovery solo existe ahí.
     this.baseUrl = options.baseUrl ?? 'https://graph.facebook.com';
     this.fetcher = options.fetcher ?? fetch;
-    // Freno suave: si se pasa el tope, se espera en vez de fallar (~3 llamadas por publicación).
     this.maxCallsPerMinute = options.maxCallsPerMinute ?? Number(process.env.IG_MAX_CALLS_PER_MINUTE ?? 30);
     this.now = options.now ?? Date.now;
-    // El CLI arranca un proceso por ejecución: un contador solo en memoria mentiría.
     const callsLogPath = options.callsLogPath ?? process.env.IG_CALLS_LOG;
     if (callsLogPath !== undefined) this.callsLogPath = callsLogPath;
     this.sleep = options.sleep ?? ((milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)));
@@ -107,7 +97,6 @@ export class GraphTransport {
     const now = this.now();
     const persisted = this.readPersistedCalls();
     const inWindow = (times: readonly number[], windowMs: number): number => times.filter((at) => now - at < windowMs && at <= now).length;
-    // Si el registro no se puede leer, se cuenta solo este proceso.
     const times = persisted === null ? this.callTimes : [...persisted, ...this.pendingCalls];
     return {
       callsLastHour: inWindow(times, 60 * 60_000),
@@ -120,7 +109,6 @@ export class GraphTransport {
     await this.reserveCall();
     const url = new URL(`/${this.version}${path}`, this.baseUrl);
     const body = new URLSearchParams({ ...params, access_token: account.accessToken });
-    // GET y DELETE van en la query con el token en Bearer; POST, en el formulario.
     if (method !== 'POST') for (const [key, value] of body) url.searchParams.set(key, value);
     let response: Response;
     try {
@@ -170,7 +158,6 @@ export class GraphTransport {
       .catch(() => undefined);
   }
 
-  /** Se deja solo la última hora para que el registro no crezca sin fin. */
   private async compactCallsLog(): Promise<void> {
     if (this.callsLogPath === undefined) return;
     try {
@@ -181,11 +168,9 @@ export class GraphTransport {
         .filter((value) => Number.isFinite(value) && value >= cutoff);
       await writeFile(this.callsLogPath, keep.length > 0 ? `${keep.join('\n')}\n` : '', 'utf8');
     } catch {
-      // El registro es diagnóstico: nunca debe romper una publicación.
     }
   }
 
-  /** Espera a que la ventana se abra; nunca falla por el tope. */
   private async reserveCall(): Promise<void> {
     const prune = (): void => {
       const now = this.now();
@@ -194,7 +179,6 @@ export class GraphTransport {
     prune();
     if (this.callTimes.length >= this.maxCallsPerMinute) {
       const oldest = this.callTimes[0] ?? this.now();
-      // Tope de 20 s para no agotar los timeouts de quien llama (habitualmente 30 s).
       const waitMs = Math.min(20_000, Math.max(0, oldest + 60_000 - this.now()));
       if (waitMs > 0) {
         appLogger.warn('call throttle', { maxCallsPerMinute: this.maxCallsPerMinute, waitMs });
@@ -218,10 +202,8 @@ export class GraphTransport {
     else if (code === 4 || code === 17 || code === 613) { mapped = 'RATE_LIMIT'; retryable = true; }
     else if (subcode === 2207109 || subcode === 2207081) { mapped = 'INVALID_REQUEST'; retryable = false; }
     else if (message.toLowerCase().includes('scheduled_publish_time')) { mapped = 'INVALID_REQUEST'; retryable = false; }
-    // «Timeout» (2207003) es transitorio, pero caía en el 400 y se marcaba permanente: dejó una crónica sin publicar (14-sep-2026).
     else if (subcode === 2207003 || message.toLowerCase().includes('timeout')) { mapped = 'REMOTE_FAILURE'; retryable = true; }
     else if (status === 400) mapped = 'INVALID_REQUEST';
-    // Si Meta dice `is_transient`, se reintenta (salvo auth y permisos).
     if (error?.is_transient === true && mapped !== 'AUTHENTICATION' && mapped !== 'PERMISSION') retryable = true;
     return new PublicationError(message, { code: mapped, ...(subcode === undefined ? {} : { subcode }), ...(error?.fbtrace_id === undefined ? {} : { fbtrace: error.fbtrace_id }), retryable, status });
   }

@@ -5,13 +5,11 @@ import { PublicationError } from '../../domain/PublicationError.js';
 import type { Account, AccountCapability } from '../../domain/Account.js';
 import type { AccountResolverPort } from '../../domain/ports.js';
 
-// Un solo flujo: token de Página + id de la cuenta vinculada; no se aceptan las claves de Instagram Login.
 const tokenNames = ['IG_FB_PAGE_TOKEN'] as const;
 const accountNames = ['IG_FB_ACCOUNT_ID'] as const;
 
 const ACCOUNT_NAME = /^[A-Za-z0-9._-]{1,64}$/;
 
-/** Cada cuenta se define una vez en el registro del gateway y los proyectos solo dicen cuál usan, así el token no se copia. */
 export class EnvAccountResolver implements AccountResolverPort {
   constructor(private readonly accountsDir: string = process.env.IG_ACCOUNTS_DIR ?? './data/accounts') {}
 
@@ -32,7 +30,6 @@ export class EnvAccountResolver implements AccountResolverPort {
   }
 
   private async load(projectPath: string, explicitEnvFile?: string, accountName?: string): Promise<{ values: Record<string, string>; envPath: string }> {
-    // Con --account el proyecto es opcional: la cuenta sale solo del registro.
     const projectEnv = projectPath === '' && accountName !== undefined ? undefined : await this.findEnv(projectPath, explicitEnvFile);
     const projectValues = projectEnv === undefined ? {} : parseEnv(await readFile(projectEnv, 'utf8'));
     const name = accountName ?? projectValues.IG_ACCOUNT;
@@ -49,7 +46,7 @@ export class EnvAccountResolver implements AccountResolverPort {
       try { await access(explicitEnvFile); return explicitEnvFile; } catch { throw new PublicationError(`Explicit env file not found: ${explicitEnvFile}`, { code: 'AUTHENTICATION', retryable: false }); }
     }
     const direct = join(projectPath, '.env');
-    try { await access(direct); return direct; } catch { /* continue */ }
+    try { await access(direct); return direct; } catch {}
     const names = await readdir(projectPath).catch(() => []);
     const candidates = names.filter((name) => name.startsWith('.env.') && !name.endsWith('.example')).sort();
     for (const candidate of candidates) {

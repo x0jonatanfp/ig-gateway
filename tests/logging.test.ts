@@ -71,11 +71,9 @@ describe('publication log', () => {
   it('logs the Meta container, every poll and media_publish', async () => {
     const logs = capture();
     try {
-      // Enrutado por URL: creación, sondeos y media_publish no compiten por un índice.
       let polls = 0;
       const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = String(input);
-        // La cuota se pregunta antes de publicar: no es un sondeo del contenedor.
         if (url.includes('content_publishing_limit')) return jsonResponse({ data: [{ quota_usage: 0, config: { quota_total: 100 } }] });
         if (url.includes('/media_publish')) return jsonResponse({ id: 'remote-9' });
         if (init?.method === 'POST') return jsonResponse({ id: 'container-1' });
@@ -113,7 +111,6 @@ describe('publication log', () => {
       const gateway = new GraphClient({ fetcher, pollIntervalMs: 0, sleep: async () => undefined });
 
       await publisherWith(gateway).execute(photo);
-      // Otra publicación no puede compartir el identificador de la anterior.
       await publisherWith().execute(photo);
 
       const ids = logs.all().map(([, fields]) => fields.correlationId).filter((value): value is string => typeof value === 'string');
@@ -172,7 +169,6 @@ describe('publication log', () => {
       const last = logs.calls('error').at(-1)?.[1];
       expect(last).toMatchObject({ phase: 'publish', code: 'INVALID_REQUEST', subcode: 2207026, retryable: false });
       expect(String(last?.message)).toContain('subcode 2207026');
-      // Un fallo deja una sola línea de error, con la fase incluida.
       expect(logs.calls('error')).toHaveLength(5);
     } finally {
       vi.restoreAllMocks();

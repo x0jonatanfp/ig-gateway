@@ -18,7 +18,6 @@ export type ProjectResolution =
   | { ok: true; project: string }
   | { ok: false; outcome: ToolOutcome };
 
-/** La cuenta sale del proyecto (`IG_ACCOUNT` en su `.env`): el MCP no elige cuenta ni acepta tokens. */
 export function resolveProject(
   params: Record<string, unknown>,
   defaultProject: string | undefined,

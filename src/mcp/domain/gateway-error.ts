@@ -31,7 +31,6 @@ export class GatewayError extends Error {
   }
 }
 
-/** Falta configuración: reintentar sin corregir el entorno da el mismo error. */
 export class ConfigurationError extends Error {
   override readonly name = "ConfigurationError";
 }
@@ -57,7 +56,6 @@ const EXPLANATIONS: Record<GatewayErrorCode, string> = {
     "No se pudo conectar con ig-gateway. Comprueba que el servicio está activo y que IG_GATEWAY_URL es correcta.",
 };
 
-/** Traduce el fallo a texto legible y dice si es reintentable; nunca incluye token ni cabeceras. */
 export function describeGatewayError(error: GatewayError): string {
   const retry = error.retryable
     ? "Se puede reintentar."

@@ -32,7 +32,6 @@ export function mediaCapabilityFor(type: 'photo' | 'carousel' | 'reel' | 'story'
   return type === 'story' ? 'stories' : 'media';
 }
 
-/** Vista de una cuenta sin el token: es lo único que puede salir por CLI o HTTP. */
 export type PublicAccount = Omit<Account, 'accessToken' | 'capabilities'> & {
   capabilities: AccountCapability[];
 };

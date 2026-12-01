@@ -73,7 +73,6 @@ describe("instagram reads", () => {
     expect(result.text).toContain("Insights de 1797");
     expect(result.text).toContain("reach: 120");
     expect(result.text).toContain("likes: 8 (2026-11-09)");
-    // Sin opciones no se manda consulta: el contrato de siempre.
     expect(gateway.getInsights).toHaveBeenCalledWith("/proyecto", "1797", undefined);
   });
 

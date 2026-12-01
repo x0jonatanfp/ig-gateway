@@ -1,5 +1,3 @@
-// Se valida aquí para fallar antes de llamar al gateway: un dry-run también gasta llamadas a Meta.
-
 export type PublicationType = "photo" | "carousel" | "reel" | "story";
 
 export const PUBLICATION_TYPES: readonly PublicationType[] = [
@@ -9,15 +7,10 @@ export const PUBLICATION_TYPES: readonly PublicationType[] = [
   "story",
 ];
 
-/** Los mismos límites que aplica el gateway. */
 export const MAX_CAPTION_CHARS = 2_200;
-// Instagram recortó los hashtags a 5 por post y por reel el 18-dic-2025; la
-// documentación de Meta sigue diciendo 30.
 export const MAX_HASHTAGS = 5;
-// Pendiente de verificar contra Meta: su documentación dice 20 y otras fuentes, 3.
 export const MAX_MENTIONS = 20;
 export const MAX_COLLABORATORS = 3;
-// Volúmenes de `audio_configuration`: enteros de 1 a 100 (100 = completo).
 export const MIN_AUDIO_VOLUME = 1;
 export const MAX_AUDIO_VOLUME = 100;
 export const MIN_CAROUSEL_ITEMS = 2;
@@ -49,7 +42,6 @@ export function isPublicationType(value: string): value is PublicationType {
 }
 
 export function countHashtags(caption: string): number {
-  // Solo cuentan los # precedidos de espacio o inicio, igual que el gateway.
   return [...caption.matchAll(/(?:^|\s)#([\p{L}\p{N}_]+)/gu)].length;
 }
 
@@ -57,7 +49,6 @@ export function countMentions(caption: string): number {
   return [...caption.matchAll(/(?:^|\s)@([\p{L}\p{N}._]+)/gu)].length;
 }
 
-/** Los mensajes nombran la regla concreta para corregir sin adivinar. */
 export function validateDraft(draft: PublicationDraft): string | null {
   const count = draft.media.length;
   if (count === 0) {

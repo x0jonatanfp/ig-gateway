@@ -25,7 +25,6 @@ export class DiskMediaStaging implements MediaStagingPort {
     const projectSegment = safeSegment(basename(project));
     try {
       await mkdir(directory, { recursive: true, mode: 0o750 });
-      // El umask 0077 recorta el mode de mkdir: sin chmod, nginx no puede servir el media a Meta.
       await chmod(directory, 0o750);
       return await Promise.all(inputs.map(async (input) => {
         const id = `${Date.now()}-${randomUUID()}-${safeSegment(basename(input.path))}`;
@@ -55,7 +54,6 @@ export class DiskMediaStaging implements MediaStagingPort {
   }
 
   async cleanup(items: readonly MediaItem[]): Promise<void> {
-    // Solo se borran copias dentro del root del staging: nunca un original.
     await Promise.all(
       items
         .map((item) => item.localPath ?? item.path)

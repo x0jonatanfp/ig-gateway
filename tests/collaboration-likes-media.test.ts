@@ -104,7 +104,6 @@ describe('graph: colaboración', () => {
   });
 
   it('pagina las piezas colaborativas y corta si el cursor se repite', async () => {
-    // La segunda página repite el cursor y solo trae un id ya visto: se corta ahí.
     const { calls, fetcher } = fetchSequence([
       { data: [{ id: 'a', permalink: 'https://instagram.com/p/a', like_count: 3 }], paging: { cursors: { after: 'next' } } },
       { data: [{ id: 'a' }], paging: { cursors: { after: 'next' } } },
@@ -253,7 +252,6 @@ describe('casos de uso', () => {
     const useCase = new GetInsights(gateway, new MemoryAccountResolver(account));
     await useCase.execute('/p', 'm-1', undefined, { metrics: 'reach,navigation' });
     expect(gateway.lastInsightsQuery?.metrics).toEqual(['reach', 'navigation']);
-    // `likes` no existe en la tabla de historia: falla sin gastar la llamada de insights.
     await expect(useCase.execute('/p', 'm-1', undefined, { metrics: 'likes' })).rejects.toMatchObject({ status: 400 });
   });
 

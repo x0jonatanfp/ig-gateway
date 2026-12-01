@@ -7,10 +7,9 @@ import { toPublicAccount } from '../domain/Account.js';
 import type { HashtagFeed } from '../domain/Hashtags.js';
 import type { UserTag } from '../domain/MediaItem.js';
 
-// La configuración vive fuera del repo: el CLI la carga del `.env` de la instalación (o de `IG_GATEWAY_ENV`).
 for (const candidate of [process.env.IG_GATEWAY_ENV, installEnvFile(import.meta.url)]) {
   if (!candidate) continue;
-  try { process.loadEnvFile(candidate); } catch { /* sin fichero: se usan los defaults */ }
+  try { process.loadEnvFile(candidate); } catch {}
 }
 
 const args = process.argv.slice(2);
@@ -97,7 +96,6 @@ async function main(): Promise<unknown> {
       return new SearchAudio(d.gateway, d.resolver).execute(required('--project'), get('--type') ?? 'music', get('--query'), get('--limit') === undefined ? undefined : Number(get('--limit')), get('--env-file'));
     }
     case 'like': {
-      // `--media` y `--comment` son excluyentes.
       return new SetLike(d.gateway, d.resolver).execute(required('--project'), get('--media'), get('--comment'), !has('--unlike'), get('--env-file'));
     }
     case 'collaboration': {
@@ -118,7 +116,6 @@ async function main(): Promise<unknown> {
   }
 }
 
-/** Nunca deja salir un token por stdout. */
 function sanitize(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(sanitize);
   if (value instanceof Set) return [...value].map(sanitize);

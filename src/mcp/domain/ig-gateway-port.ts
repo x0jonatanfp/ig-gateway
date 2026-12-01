@@ -1,6 +1,5 @@
 import type { PublicationType, UserTag } from "./media-rules.js";
 
-// El MCP no habla con Meta: estas son las formas de la API HTTP de ig-gateway.
 
 export interface ToolOutcome {
   success: boolean;
@@ -29,7 +28,6 @@ export interface QuotaStatus {
   quotaUsage: number;
   quotaTotal: number;
   quotaRemaining: number;
-  /** Segundos del periodo (86400 en estas cuentas). */
   quotaDuration?: number;
 }
 
@@ -37,7 +35,6 @@ export interface MediaSummary {
   id: string;
   permalink: string;
   caption: string;
-  /** IMAGE, CAROUSEL_ALBUM, VIDEO, REELS… tal cual lo da Meta. */
   mediaType?: string;
   timestamp?: string;
 }
@@ -61,7 +58,6 @@ export interface DiscoveredMedia {
   permalink: string;
   caption: string;
   mediaType?: string;
-  /** URL del CDN de Meta: caduca, hay que descargarla si se usa. */
   mediaUrl?: string;
   thumbnailUrl?: string;
   timestamp?: string;
@@ -82,14 +78,12 @@ export interface DiscoveredAccount {
 
 export interface InsightValue {
   value: number;
-  /** Fecha ISO de Meta cuando la métrica viene por días. */
   endTime?: string;
 }
 
 export interface InsightRecord {
   name: string;
   values: readonly InsightValue[];
-  /** Solo con desglose: resultados partidos por dimensión. */
   breakdown?: {
     dimensionKeys: readonly string[];
     results: readonly {
@@ -99,7 +93,6 @@ export interface InsightRecord {
   };
 }
 
-/** `metrics` va como lista separada por comas; sin nada, las de siempre. */
 export interface InsightsQueryInput {
   metrics?: string;
   period?: string;
@@ -115,7 +108,6 @@ export interface ActiveHoursRecord {
   peak: readonly { hour: number; average: number }[];
 }
 
-/** `mediaProductType` decide qué métricas acepta la pieza. */
 export interface MediaDetailRecord {
   id: string;
   mediaType?: string;
@@ -175,7 +167,6 @@ export interface CollaborativeMediaRecord {
 export interface CollaboratorRecord {
   id: string;
   username?: string;
-  /** `Accepted` o `Pending`, tal cual lo da Meta. */
   inviteStatus?: string;
 }
 
@@ -196,11 +187,9 @@ export interface AudioTrackRecord {
   audioId: string;
   title?: string;
   displayArtist?: string;
-  /** Cuenta del audio original; solo en original_sound. */
   username?: string;
   audioType?: string;
   durationMs?: number;
-  /** Enlace de previsualización: si es la descarga de Meta, caduca. */
   previewUrl?: string;
   coverArtworkUri?: string;
 }
@@ -213,14 +202,12 @@ export interface CommentRecord {
   hidden?: boolean;
 }
 
-/** Solo las últimas 24 h. */
 export interface StoryRecord {
   id: string;
   mediaType?: string;
   mediaProductType?: string;
   permalink?: string;
   timestamp?: string;
-  /** Meta la omite en vídeos con audio con derechos de autor. */
   mediaUrl?: string;
   thumbnailUrl?: string;
 }
@@ -238,7 +225,6 @@ export interface MentionedMediaRecord {
   id: string;
   caption: string;
   mediaType?: string;
-  /** URL del CDN de Meta: caduca. */
   mediaUrl?: string;
   username?: string;
   timestamp?: string;
@@ -254,7 +240,6 @@ export interface MentionedCommentRecord {
   mediaId?: string;
 }
 
-/** El nombre solo lo da `hashtag`. */
 export interface HashtagRecord {
   id: string;
   name?: string;
@@ -409,7 +394,6 @@ export interface IgGatewayPort {
   publish(input: PublishRequestInput): Promise<PublicationRecord>;
 }
 
-/** Lo mínimo del disco que necesita el dominio; el stat real lo hace infrastructure/. */
 export interface MediaFileChecker {
   kind(path: string): Promise<"file" | "missing">;
 }

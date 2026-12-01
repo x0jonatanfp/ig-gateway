@@ -17,8 +17,6 @@ function day(endTime: string, overrides: Record<number, number> = {}, base = 10)
 
 describe('summarizeActiveHours', () => {
   it('maps Pacific hours to the requested zone from the real end_time', () => {
-    // Día que acaba a medianoche del Pacífico en invierno (08:00 UTC): la hora 12
-    // del Pacífico son las 20:00 UTC y las 21:00 en Madrid.
     const summary = summarizeActiveHours([day('2026-11-16T08:00:00+0000', { 12: 90 })], 'Europe/Madrid');
     expect(summary.days).toBe(1);
     expect(summary.timeZone).toBe('Europe/Madrid');
@@ -44,8 +42,6 @@ describe('summarizeActiveHours', () => {
   });
 
   it('uses the previous day end_time as start: the DST day lasts 25 h', () => {
-    // 2026-11-01 vuelve el horario estándar en el Pacífico: ese día acaba a las
-    // 08:00 UTC y el anterior a las 07:00 UTC, así que empieza a las 07:00 UTC.
     const summary = summarizeActiveHours([
       { endTime: '2026-11-01T07:00:00+0000', counts: {} },
       { endTime: '2026-11-02T08:00:00+0000', counts: { 0: 50 } },

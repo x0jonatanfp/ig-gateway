@@ -1,9 +1,6 @@
 -include local.mk
 NAME := ig-gateway
 DEST ?= /opt/$(NAME)
-# Unidad de sistema de ejemplo: deploy/$(NAME).service.example. La unidad real
-# la instala quien administra el servidor (por ejemplo en
-# /etc/systemd/system/$(NAME).service).
 
 .PHONY: install build test coverage typecheck deploy restart
 
@@ -33,10 +30,6 @@ deploy: release
 restart:
 	sudo systemctl restart $(NAME).service
 
-# Versión: la calcula commit-and-tag-version a partir de los commits desde la
-# última etiqueta (`!` major, feat minor, fix patch, el resto nada). Escribe
-# la versión y el CHANGELOG.md, commitea `chore(release)` y etiqueta; si no
-# hay feat, fix ni `!` nuevos, no hace nada. Corre antes de desplegar.
 CATV := npx -y commit-and-tag-version@13.3.0
 
 .PHONY: check-clean release

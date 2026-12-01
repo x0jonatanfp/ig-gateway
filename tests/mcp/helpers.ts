@@ -8,7 +8,6 @@ import type { IgGatewayPort } from "../../src/mcp/domain/ig-gateway-port.js";
 
 const dirs: string[] = [];
 
-/** Fichero real en un directorio temporal: la validación usa stat de verdad. */
 export function tempMedia(name = "pieza.png"): string {
   const dir = mkdtempSync(join(tmpdir(), "ig-mcp-media-"));
   dirs.push(dir);

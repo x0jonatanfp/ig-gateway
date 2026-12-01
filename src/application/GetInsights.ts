@@ -3,7 +3,6 @@ import { parseInsightMetrics, validateAccountInsights, validateMediaInsights } f
 import type { AccountResolverPort, InstagramGatewayPort } from '../domain/ports.js';
 
 export interface InsightsInput {
-  /** Lista separada por comas o ya troceada. */
   metrics?: string | readonly string[];
   period?: string;
   breakdown?: string;
@@ -16,7 +15,6 @@ const text = (value?: string): string | undefined => {
   return trimmed === undefined || trimmed === '' ? undefined : trimmed;
 };
 
-/** Con métricas se pregunta antes el tipo de pieza: una llamada extra que el camino por defecto no paga. */
 export class GetInsights {
   constructor(private readonly gateway: InstagramGatewayPort, private readonly resolver: AccountResolverPort) {}
   async execute(projectPath: string, mediaId?: string, envFile?: string, input: InsightsInput = {}) {

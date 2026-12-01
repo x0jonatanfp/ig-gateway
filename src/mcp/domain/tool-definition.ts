@@ -1,12 +1,10 @@
 import { VALID_ACTIONS } from "./actions.js";
 import { PUBLICATION_TYPES } from "./media-rules.js";
 
-// Una línea por acción; los parámetros válidos viven en actions.ts y un test comprueba que coinciden.
 
 export const INSTAGRAM_TOOL_NAME = "instagram";
 
 export const INSTAGRAM_TOOL_ANNOTATIONS = {
-  // Conviven lecturas y escrituras: se publica el peor caso para la guardia de escrituras del cliente.
   readOnlyHint: false,
 } as const;
 

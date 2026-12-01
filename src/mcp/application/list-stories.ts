@@ -7,7 +7,6 @@ import { ok } from "./outcome.js";
 const DEFAULT_LIMIT = 25;
 const MAX_LIMIT = 100;
 
-/** Meta solo devuelve las de las últimas 24 horas. */
 export async function listStories(
   deps: UseCaseDeps,
   params: Record<string, unknown>,

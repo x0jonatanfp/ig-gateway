@@ -1,9 +1,6 @@
-// Única fuente de verdad: añadir un parámetro aquí obliga a tocar el esquema y su caso de uso.
-
 export interface ActionParamSpec {
   required: readonly string[];
   optional: readonly string[];
-  /** Incluye la escritura en seco. */
   writes: boolean;
 }
 

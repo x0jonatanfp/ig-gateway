@@ -32,13 +32,10 @@ export interface PublishMediaInput {
 export interface PublishMediaOptions {
   logger?: LoggerPort;
   maxAttempts?: number;
-  /** Inyectable para no dormir en los tests. */
   sleep?: (milliseconds: number) => Promise<void>;
-  /** El primer intento no espera; luego se espacía para no gastar llamadas a lo tonto. */
   retryDelaysMs?: readonly number[];
 }
 
-/** Un fallo deja en el log en qué paso ocurrió. */
 type PublishPhase = 'resolve' | 'validate' | 'quota' | 'staging' | 'publish' | 'record' | 'done';
 
 interface PublishRun {
@@ -67,7 +64,6 @@ export class PublishMedia {
   }
 
   async execute(input: PublishMediaInput) {
-    // Se genera aquí, antes del staging: un solo filtro del log reconstruye la publicación entera.
     const run: PublishRun = { correlationId: `publish-${randomUUID()}`, phase: 'resolve', startedAt: Date.now() };
     try {
       return await this.publish(input, run);
@@ -77,7 +73,6 @@ export class PublishMedia {
     }
   }
 
-  /** Sin esto, un error no reintentable (un contenedor en ERROR) solo se veía en quien llamaba. */
   private async recordFailure(error: unknown, run: PublishRun): Promise<void> {
     const publicationError = error instanceof PublicationError ? error : undefined;
     const message = error instanceof Error ? error.message : String(error);
@@ -99,7 +94,6 @@ export class PublishMedia {
         message,
       });
     } catch {
-      // El registro es diagnóstico: si falla, no puede tapar el error real.
     }
   }
 
@@ -113,7 +107,6 @@ export class PublishMedia {
     }
     const account = await this.resolver.resolve(input.projectPath, input.envFile);
     const type = input.type ?? 'photo';
-    // Nunca el texto del pie: tipo, piezas, dry-run y, como mucho, el audio.
     this.logger.info('publish start', {
       correlationId: run.correlationId,
       account: account.username,
@@ -194,7 +187,6 @@ export class PublishMedia {
     if (input.audioId !== undefined && type !== 'reel') this.rejectCapability('audio_id is supported only for reels');
   }
 
-  /** Entrada inválida (400), no un problema de permisos. */
   private validateAudio(input: PublishMediaInput): void {
     if (input.audioId === undefined && (input.audioVolume !== undefined || input.videoVolume !== undefined)) {
       throw invalidRequestError('audio_volume and video_volume require audio_id');

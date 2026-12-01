@@ -10,7 +10,6 @@ export interface Publication {
   caption: string;
   status: PublicationStatus;
   remoteId?: string;
-  /** true si Meta falló al responder pero la pieza sí se publicó (verificado). */
   recovered?: boolean;
   idempotencyKey?: string;
   createdAt: string;

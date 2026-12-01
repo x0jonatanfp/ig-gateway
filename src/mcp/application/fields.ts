@@ -1,4 +1,3 @@
-// El cliente puede mandar cualquier cosa: cada lector devuelve undefined o el tipo correcto.
 import type { UserTag } from "../domain/media-rules.js";
 
 export function str(params: Record<string, unknown>, key: string): string {
@@ -36,7 +35,6 @@ export function stringList(
     .filter((item) => item.length > 0);
 }
 
-/** Descarta entradas sin username. */
 export function userTagList(
   params: Record<string, unknown>,
   key: string,
@@ -67,14 +65,12 @@ export function shorten(text: string, max: number): string {
   return flat.length > max ? `${flat.slice(0, max - 1).trimEnd()}…` : flat;
 }
 
-/** Segundos → «24 h», «90 min», «45 s». */
 export function formatSeconds(seconds: number): string {
   if (seconds >= 3600 && seconds % 3600 === 0) return `${seconds / 3600} h`;
   if (seconds >= 60 && seconds % 60 === 0) return `${seconds / 60} min`;
   return `${seconds} s`;
 }
 
-/** Fecha ISO de Meta (`2026-11-09T14:37:35+0000`) → `2026-11-09`. */
 export function isoDay(timestamp: string | undefined): string {
   if (!timestamp) return "sin fecha";
   return timestamp.slice(0, 10);

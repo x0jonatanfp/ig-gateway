@@ -1,6 +1,5 @@
 import { invalidRequestError } from './PublicationError.js';
 
-/** Meta documenta una tabla de métricas por `media_product_type`; una que no esté vuelve como error opaco. */
 
 export type InsightMediaType = 'FEED' | 'REELS' | 'STORY';
 
@@ -14,7 +13,6 @@ export interface InsightsQuery {
   timeframe?: string;
 }
 
-/** `period` no se elige: en una pieza Meta devuelve siempre `lifetime`. */
 export const MEDIA_INSIGHT_METRICS: Record<InsightMediaType, readonly string[]> = {
   FEED: [
     'comments',
@@ -70,16 +68,11 @@ export const MEDIA_INSIGHT_METRICS: Record<InsightMediaType, readonly string[]> 
   ],
 };
 
-/** Desgloses documentados de una pieza; cada uno vale solo con su métrica. */
 export const MEDIA_INSIGHT_BREAKDOWNS: Record<string, readonly string[]> = {
   navigation: ['story_navigation_action_type'],
   profile_activity: ['action_type'],
 };
 
-/**
- * Cada métrica de la cuenta con el periodo que exige y los desgloses que
- * admite; `online_followers` va con `lifetime` y `follower_count` con `day`.
- */
 export const ACCOUNT_INSIGHT_METRICS: Record<string, { period: string; breakdowns: readonly string[] }> = {
   accounts_engaged: { period: 'day', breakdowns: [] },
   comments: { period: 'day', breakdowns: ['media_product_type'] },
@@ -103,13 +96,11 @@ export const ACCOUNT_INSIGHT_METRICS: Record<string, { period: string; breakdown
 
 export const ACCOUNT_INSIGHT_PERIODS: readonly string[] = ['day', 'week', 'days_28', 'month', 'lifetime', 'total_over_range'];
 export const ACCOUNT_INSIGHT_METRIC_TYPES: readonly InsightMetricType[] = ['total_value', 'time_series'];
-/** Meta retiró `last_14_days`, `last_30_days`, `last_90_days` y `prev_month` en v20.0. */
 export const ACCOUNT_INSIGHT_TIMEFRAMES: readonly string[] = ['this_month', 'this_week'];
 
 export const DEFAULT_MEDIA_INSIGHT_METRICS: readonly string[] = ['comments', 'likes', 'reach', 'views', 'total_interactions'];
 export const DEFAULT_ACCOUNT_INSIGHT_METRICS: readonly string[] = ['reach', 'profile_views'];
 
-/** Acepta `reach,likes` o una lista ya separada; vacío es error de quien llama. */
 export function parseInsightMetrics(raw: string | readonly string[] | undefined): readonly string[] | undefined {
   if (raw === undefined) return undefined;
   const parts = (typeof raw === 'string' ? raw.split(',') : [...raw])
@@ -132,7 +123,6 @@ export function validateMediaInsights(query: InsightsQuery, mediaProductType?: s
     const kind = mediaProductType === undefined ? 'media' : `${mediaProductType} media`;
     throw invalidRequestError(`media insights (${kind}) do not include: ${unknown.join(', ')}. Documented: ${allowed.join(', ')}`);
   }
-  // Meta ignora el periodo en una pieza y responde siempre lifetime.
   if (query.period !== undefined && query.period !== 'lifetime') {
     throw invalidRequestError('media insights are always lifetime: Meta does not accept another period on a piece');
   }
@@ -173,7 +163,6 @@ export function validateAccountInsights(query: InsightsQuery): void {
           : `breakdown '${query.breakdown}' is not documented for ${metrics.join(', ')}. Accepted: ${documented.join(', ')}`,
       );
     }
-    // Meta solo devuelve los desgloses con los totales.
     if (query.metricType === 'time_series') throw invalidRequestError('a breakdown needs metric_type=total_value');
   }
   if (query.timeframe !== undefined && !ACCOUNT_INSIGHT_TIMEFRAMES.includes(query.timeframe)) {

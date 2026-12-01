@@ -36,7 +36,6 @@ export async function replyComment(
   );
 }
 
-/** `comment_id` es el del comentario, no el de la pieza. */
 export async function hideComment(
   deps: UseCaseDeps,
   params: Record<string, unknown>,
@@ -68,7 +67,6 @@ export async function unhideComment(
   return ok(`Comentario ${comment.id} visible otra vez.`);
 }
 
-/** Irreversible: exige `confirm: true`. */
 export async function deleteComment(
   deps: UseCaseDeps,
   params: Record<string, unknown>,

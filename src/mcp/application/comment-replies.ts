@@ -25,7 +25,6 @@ export async function listReplies(
   );
 }
 
-/** Meta solo admite comentarios de primer nivel y no ocultos; a una respuesta se responde en el padre. */
 export async function replyToComment(
   deps: UseCaseDeps,
   params: Record<string, unknown>,

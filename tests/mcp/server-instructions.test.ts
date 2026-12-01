@@ -135,7 +135,6 @@ describe("server instructions (MCP standard)", () => {
 
   it("contains no secrets or chat_id", () => {
     expect(IG_SERVER_INSTRUCTIONS).not.toMatch(/chat_id/i);
-    // Tokens largos (hex o base64) y asignaciones de credenciales.
     expect(IG_SERVER_INSTRUCTIONS).not.toMatch(/[A-Fa-f0-9]{32,}/);
     expect(IG_SERVER_INSTRUCTIONS).not.toMatch(
       /(?:token|password|secret)\s*[:=]\s*\S{6,}/i,

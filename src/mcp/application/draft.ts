@@ -21,7 +21,6 @@ export type DraftResolution =
     }
   | { ok: false; outcome: ToolOutcome };
 
-/** Paso común de `publish_preview` y `publish`: así el hash no difiere por cómo se leyeron los params. */
 export async function resolveDraft(
   deps: UseCaseDeps,
   params: Record<string, unknown>,

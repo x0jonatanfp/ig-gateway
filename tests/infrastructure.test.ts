@@ -44,8 +44,6 @@ describe('infrastructure', () => {
     await expect(new DiskMediaStaging(join(root, 'otro-media')).stage([{ path: original }], 'project')).rejects.toMatchObject({ code: 'STAGING_FAILURE' });
   });
   it('leaves a new project folder readable by the web server even with the unit umask 0077', async () => {
-    // La unidad corre con UMask=0077: sin chmod explícito la carpeta del proyecto quedaba 700,
-    // nginx respondía 403 y Meta fallaba con 2207052 o «media container failed».
     const root = await mkdtemp(join(tmpdir(), 'ig-gateway-staging-umask-')); const original = join(root, 'original.jpg'); await writeFile(original, 'original');
     const previous = process.umask(0o077);
     try {

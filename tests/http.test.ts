@@ -45,7 +45,6 @@ describe('http', () => {
   });
   it('returns 404/200 for publication lookup and maps gateway failures', async () => { const log = new MemoryLog(); const publication: Publication = { id: 'pub-1', accountId: '1', mediaIds: [], type: 'photo', caption: '', status: 'published', createdAt: new Date().toISOString() }; await log.append(publication); const found = await request('/v1/publications/pub-1', { headers: { 'x-ig-gateway-token': 'gateway-secret' } }, log); expect(found.status).toBe(200); expect(await found.json()).toMatchObject({ id: 'pub-1' }); const missing = await request('/v1/publications/missing', { headers: { 'x-ig-gateway-token': 'gateway-secret' } }, log); expect(missing.status).toBe(404); });
   it('returns the container failure detail in the POST /v1/publications body', async () => {
-    // El programador guarda este cuerpo como result.json: el motivo tiene que ir aquí.
     const gateway = new MemoryGateway(account);
     gateway.nextError = new PublicationError(
       'Instagram media container failed with ERROR (subcode 2207026: unsupported video format; upload an MOV or MP4)',
@@ -113,7 +112,6 @@ describe('http', () => {
     try {
       await (await request('/v1/quota?project=/secret/project', { headers: { 'x-ig-gateway-token': 'gateway-secret' } })).text();
       await (await request('/health')).text();
-      // La línea se escribe en 'finish'; se espera a que el servidor la emita.
       await new Promise((resolve) => setTimeout(resolve, 20));
       const calls = (logged.mock.calls as unknown as [string, Record<string, unknown>][]).filter(([message]) => message === 'request');
       expect(calls).toHaveLength(1);

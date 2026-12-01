@@ -1,4 +1,3 @@
-/** Meta cierra el día en medianoche del Pacífico: las claves 0-23 son sus horas, y un día sin calcular llega vacío. */
 export interface OnlineFollowersDay {
   endTime: string;
   counts: Readonly<Record<string, number>>;
@@ -28,7 +27,6 @@ export function isValidTimeZone(timeZone: string): boolean {
   }
 }
 
-/** El día empieza en el `endTime` del anterior, así el del cambio de hora dura 23 o 25 h en vez de suponer 24. */
 export function summarizeActiveHours(days: readonly OnlineFollowersDay[], timeZone: string, peakSize = 3): ActiveHours {
   const hourOf = new Intl.DateTimeFormat('en-GB', { timeZone, hour: 'numeric', hourCycle: 'h23' });
   const sums = new Array<number>(24).fill(0);

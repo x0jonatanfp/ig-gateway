@@ -6,7 +6,6 @@ export interface IgMcpConfig {
 
 const DEFAULT_GATEWAY_URL = "http://127.0.0.1:4005";
 
-/** Solo por entorno: una URL mal formada se detecta al arrancar; sin token el servidor sigue y cada tool lo explica. */
 export function loadIgMcpConfig(
   env: Record<string, string | undefined> = process.env,
 ): IgMcpConfig {

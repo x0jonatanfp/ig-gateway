@@ -11,7 +11,6 @@ export class SearchAudio {
     }
     const query = searchQuery?.trim();
     const account = await this.resolver.resolve(projectPath, envFile);
-    // Sin `search_query` Meta devuelve lo que está de moda.
     return this.gateway.searchAudio(account, audioType, query ? query : undefined, limit ?? DEFAULT_AUDIO_LIMIT);
   }
 }

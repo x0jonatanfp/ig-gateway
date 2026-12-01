@@ -1,7 +1,3 @@
-/**
- * Se envía en cada `initialize`: el criterio y el contexto operativo van aquí, la mecánica de cada
- * parámetro en tool-definition.ts. Menos de 8 KB y sin secretos (lo vigila un test).
- */
 export const IG_SERVER_INSTRUCTIONS = `Publicas en Instagram a través del gateway local \`ig-gateway\`. Este MCP no habla con Meta ni guarda tokens de Meta: la cuenta sale del proyecto y todo pasa por el gateway.
 
 ## Cuándo usarlo

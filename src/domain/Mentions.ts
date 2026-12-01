@@ -1,4 +1,3 @@
-/** Meta la expande desde el nodo de la cuenta: no hay permalink, solo la URL del CDN, que caduca. */
 export interface MentionedMedia {
   id: string;
   caption: string;

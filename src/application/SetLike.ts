@@ -1,7 +1,6 @@
 import { likeTarget } from '../domain/Likes.js';
 import type { AccountResolverPort, InstagramGatewayPort } from '../domain/ports.js';
 
-/** Escritura en la cuenta real: necesita `instagram_manage_engagement` y se ve al instante en la app. */
 export class SetLike {
   constructor(private readonly gateway: InstagramGatewayPort, private readonly resolver: AccountResolverPort) {}
   async execute(projectPath: string, mediaId?: string, commentId?: string, liked = true, envFile?: string) {

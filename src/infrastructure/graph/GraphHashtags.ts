@@ -5,7 +5,6 @@ import type { GraphRequest, GraphResponse } from './GraphTransport.js';
 
 const HASHTAG_MEDIA_FIELDS = 'id,caption,media_type,media_url,permalink,timestamp,like_count,comments_count';
 
-/** `q` va sin la almohadilla y cada nombre nuevo consume una de las 30 plazas de 7 días. */
 export async function searchHashtag(request: GraphRequest, account: Account, query: string): Promise<Hashtag> {
   const response = await request<GraphResponse>(account, '/ig_hashtag_search', { user_id: account.id, q: query });
   const id = response.data?.[0]?.id;
@@ -13,13 +12,11 @@ export async function searchHashtag(request: GraphRequest, account: Account, que
   return { id };
 }
 
-/** El nombre viene sin la almohadilla. */
 export async function getHashtag(request: GraphRequest, account: Account, hashtagId: string): Promise<Hashtag> {
   const response = await request<GraphResponse>(account, `/${hashtagId}`, { fields: 'id,name' });
   return { id: response.id ?? hashtagId, ...(typeof response.name === 'string' ? { name: response.name } : {}) };
 }
 
-/** Meta repite el mismo cursor `after` en cada página: se corta cuando una no trae nada nuevo. */
 export async function listHashtagMedia(
   request: GraphRequest,
   account: Account,
@@ -59,7 +56,6 @@ export async function listHashtagMedia(
   return items.slice(0, cap);
 }
 
-/** Son los consultados en los últimos 7 días; Meta devuelve 25 por página y acepta hasta 30. */
 export async function listRecentlySearchedHashtags(request: GraphRequest, account: Account, limit = MAX_UNIQUE_HASHTAGS): Promise<readonly Hashtag[]> {
   const response = await request<GraphResponse>(account, `/${account.id}/recently_searched_hashtags`, { limit: String(Math.min(limit, MAX_UNIQUE_HASHTAGS)) });
   return (response.data ?? []).flatMap((entry) => (typeof entry.id === 'string' ? [{ id: entry.id }] : []));

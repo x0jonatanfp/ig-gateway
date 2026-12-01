@@ -38,7 +38,6 @@ export class PublicationError extends Error {
   }
 }
 
-/** Culpa de quien llama: sin esto, un `Error` genérico salía como 500 UNKNOWN y ocultaba el mensaje. */
 export function invalidRequestError(message: string): PublicationError {
   return new PublicationError(message, { code: 'INVALID_REQUEST', retryable: false, status: 400 });
 }

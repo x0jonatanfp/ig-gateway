@@ -1,7 +1,6 @@
 import { invalidRequestError } from '../domain/PublicationError.js';
 import type { AccountResolverPort, InstagramGatewayPort } from '../domain/ports.js';
 
-/** Un carrusel tiene como mucho 10. */
 export class ListMediaChildren {
   constructor(private readonly gateway: InstagramGatewayPort, private readonly resolver: AccountResolverPort) {}
   async execute(projectPath: string, mediaId: string, envFile?: string) {

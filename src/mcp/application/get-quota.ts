@@ -4,7 +4,6 @@ import type { UseCaseDeps } from "./context.js";
 import { formatSeconds } from "./fields.js";
 import { ok } from "./outcome.js";
 
-/** 100 piezas por 24 h en las cuentas del gateway. */
 export async function getQuota(
   deps: UseCaseDeps,
   params: Record<string, unknown>,

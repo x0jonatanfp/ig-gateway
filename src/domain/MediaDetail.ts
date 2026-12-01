@@ -1,14 +1,10 @@
-/** Los counts `total_*` existen solo en el flujo con Facebook Login. */
 export interface MediaDetail {
   id: string;
-  /** IMAGE, VIDEO, CAROUSEL_ALBUM… */
   mediaType?: string;
-  /** AD, FEED, REELS o STORY: decide qué métricas de insights valen. */
   mediaProductType?: string;
   permalink?: string;
   shortcode?: string;
   caption?: string;
-  /** URL del CDN de Meta: caduca. */
   mediaUrl?: string;
   thumbnailUrl?: string;
   timestamp?: string;
@@ -21,7 +17,6 @@ export interface MediaDetail {
   isCommentEnabled?: boolean;
 }
 
-/** Meta no da permalink ni insights en los hijos. */
 export interface MediaChild {
   id: string;
   mediaType?: string;
@@ -29,7 +24,6 @@ export interface MediaChild {
   thumbnailUrl?: string;
 }
 
-/** Meta solo devuelve los que están en directo: al terminar, la lista queda vacía. */
 export interface LiveMedia {
   id: string;
   mediaType?: string;

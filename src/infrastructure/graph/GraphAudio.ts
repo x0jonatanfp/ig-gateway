@@ -2,13 +2,11 @@ import type { Account } from '../../domain/Account.js';
 import type { AudioTrack } from '../../domain/Audio.js';
 import type { GraphRequest, GraphResponse } from './GraphTransport.js';
 
-/** Este endpoint llama `cover_artwork_thumbnail_url` a lo que la búsqueda devuelve como `_uri`: se aceptan las dos. */
 export async function getAudio(request: GraphRequest, account: Account, audioId: string): Promise<AudioTrack> {
   const response = await request<GraphResponse>(account, `/${audioId}`, { user_id: account.id });
   const cover = typeof response.cover_artwork_thumbnail_url === 'string'
     ? response.cover_artwork_thumbnail_url
     : typeof response.cover_artwork_thumbnail_uri === 'string' ? response.cover_artwork_thumbnail_uri : undefined;
-  // `on_platform_audio_preview_link` es estable; `download_url` es una descarga temporal de Meta.
   const preview = typeof response.on_platform_audio_preview_link === 'string'
     ? response.on_platform_audio_preview_link
     : typeof response.download_url === 'string' ? response.download_url : undefined;

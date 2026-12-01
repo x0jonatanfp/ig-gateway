@@ -2,7 +2,6 @@ import type { Account } from '../../domain/Account.js';
 import type { LikeResult, LikeTarget } from '../../domain/Likes.js';
 import type { GraphRequest, GraphResponse } from './GraphTransport.js';
 
-/** Necesita `instagram_manage_engagement`: sin él Meta responde PERMISSION y no hay reintento que lo arregle. */
 export async function setLike(
   request: GraphRequest,
   account: Account,

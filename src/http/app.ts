@@ -18,12 +18,10 @@ export interface HttpDependencies {
 export function createApp(dependencies: HttpDependencies) {
   const app = express();
   app.use(express.json({ limit: '1mb' }));
-  // Una línea por petición al terminar; /health se consulta en bucle y no se registra.
   app.use((request, response, next) => {
     response.locals.startedAt = process.hrtime.bigint();
     response.on('finish', () => {
       if (request.path === '/health') return;
-      // Si acabó en error, la línea la escribe el manejador de errores: una sola por petición.
       if (response.locals.gatewayError !== undefined) return;
       appLogger.info('request', { method: request.method, route: request.path, status: response.statusCode, durationMs: elapsedMs(response) });
     });
@@ -129,7 +127,6 @@ export function createApp(dependencies: HttpDependencies) {
     queryString(request.query.q) ?? '',
     queryString(request.query.envFile),
   )));
-  // Antes que `/:id`: `recently-searched` es una ruta fija.
   app.get('/v1/hashtags/recently-searched', asyncRoute(async (request) => new ListRecentlySearchedHashtags(dependencies.gateway, dependencies.resolver).execute(
     requiredProject(request),
     queryString(request.query.envFile),
@@ -225,7 +222,6 @@ export function createApp(dependencies: HttpDependencies) {
   app.post('/v1/media/:id/comments', asyncRoute(async (request) => new ModerateComment(dependencies.gateway, dependencies.resolver).execute(requiredProject(request), pathString(request.params.id), request.body.action ?? 'reply', request.body.text)));
   app.use((error: unknown, request: Request, response: Response, _next: NextFunction) => {
     const publicationError = error instanceof PublicationError ? error : new PublicationError('Internal gateway error', { code: 'UNKNOWN', retryable: false, status: 500, cause: error });
-    // Queda también en el journal, una línea por petición y solo con método y ruta.
     response.locals.gatewayError = publicationError;
     appLogger.error('request failed', {
       method: request.method,

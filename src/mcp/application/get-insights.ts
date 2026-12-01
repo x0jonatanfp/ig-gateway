@@ -42,7 +42,6 @@ export async function getInsights(
   const insights = await deps.gateway.getInsights(
     resolved.project,
     mediaId === "" ? undefined : mediaId,
-    // Sin opciones no se manda nada: el gateway pide las métricas de siempre.
     Object.keys(query).length === 0 ? undefined : query,
   );
   const scope = mediaId === "" ? "la cuenta" : mediaId;

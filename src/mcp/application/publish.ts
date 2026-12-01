@@ -5,10 +5,6 @@ import { resolveDraft } from "./draft.js";
 import { str } from "./fields.js";
 import { fail, ok } from "./outcome.js";
 
-/**
- * Tres guardas: `preview_id` de ESTE proceso, el mismo hash y `confirm: true`.
- * La idempotencia sale del hash, así que el mismo contenido no duplica el post.
- */
 export async function publish(
   deps: UseCaseDeps,
   params: Record<string, unknown>,

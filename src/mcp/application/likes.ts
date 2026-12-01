@@ -4,7 +4,6 @@ import type { UseCaseDeps } from "./context.js";
 import { str } from "./fields.js";
 import { fail, ok } from "./outcome.js";
 
-/** Necesita `instagram_manage_engagement`: sin él la respuesta es PERMISSION y no hay reintento. */
 export async function setLike(
   deps: UseCaseDeps,
   params: Record<string, unknown>,

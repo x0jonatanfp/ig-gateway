@@ -3,7 +3,6 @@ import type { AccountResolverPort, InstagramGatewayPort } from '../domain/ports.
 
 const MAX_LIMIT = 100;
 
-/** Meta no guarda histórico ni los devuelve terminados. */
 export class ListLiveMedia {
   constructor(private readonly gateway: InstagramGatewayPort, private readonly resolver: AccountResolverPort) {}
   async execute(projectPath: string, envFile?: string, limit?: number) {

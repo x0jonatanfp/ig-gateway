@@ -40,7 +40,6 @@ export async function listCollaborationInvites(
   );
 }
 
-/** Escritura real: exige `confirm: true`. */
 export async function respondCollaborationInvite(
   deps: UseCaseDeps,
   params: Record<string, unknown>,

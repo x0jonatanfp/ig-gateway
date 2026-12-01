@@ -1,7 +1,3 @@
-/**
- * Solo los subcódigos que publica Meta: duración, códec, tamaño o audio llegan
- * como formato no admitido (2207026), así que no se inventa una causa por cada uno.
- */
 const CONTAINER_ERROR_MEANINGS: Readonly<Record<number, string>> = {
   2207001: 'Instagram server error; retry',
   2207003: 'timeout downloading the media; retry the upload',
@@ -19,7 +15,6 @@ export function containerFailureSubcode(status: unknown): number | undefined {
   return undefined;
 }
 
-/** «subcode 2207026: …» si Meta lo dio, el valor tal cual si no es número, «Meta no dio detalle» si no hay `status`. */
 export function containerFailureDetail(status: unknown): string {
   const subcode = containerFailureSubcode(status);
   if (subcode !== undefined) {

@@ -6,7 +6,6 @@ import { fail, ok } from "./outcome.js";
 
 const DEFAULT_LIMIT = 25;
 const MAX_MEDIA_LIMIT = 50;
-/** 30 únicos cada 7 días por cuenta. */
 const MAX_SLOTS = 30;
 
 export async function searchHashtag(

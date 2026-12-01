@@ -89,8 +89,6 @@ describe("gateway errors by code", () => {
   });
 
   it("responses never name the token header", async () => {
-    // El token solo existe en el adaptador HTTP: ni la aplicación ni los
-    // casos de uso lo reciben, así que no puede acabar en una respuesta.
     const result = await runInstagramAction(
       depsFailing(
         new GatewayError("fallo del gateway", {

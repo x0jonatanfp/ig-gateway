@@ -44,7 +44,6 @@ describe('log redaction', () => {
   });
 
   it('is applied by the winston adapter, not by each caller', () => {
-    // Quien escribe una línea no tiene que acordarse: el adaptador redacta.
     const logged = vi.spyOn(logger, 'info').mockImplementation(() => logger);
     try {
       appLogger.info('probe', {

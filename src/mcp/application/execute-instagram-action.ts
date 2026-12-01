@@ -101,7 +101,6 @@ const USE_CASES: Record<string, UseCase> = {
   delete_media: deleteMedia,
 };
 
-/** En una escritura, un parámetro desconocido es error y no se escribe nada; en una lectura solo se avisa. */
 export async function runInstagramAction(
   deps: UseCaseDeps,
   action: string,

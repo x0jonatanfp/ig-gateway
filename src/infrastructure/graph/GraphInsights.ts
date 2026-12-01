@@ -9,7 +9,6 @@ import type { GraphRequest, GraphResponse } from './GraphTransport.js';
 
 type RawInsight = Record<string, unknown>;
 
-/** Valores por día (`values`) o total único (`total_value`), que es lo que usa la cuenta. */
 function valuesOf(entry: RawInsight): readonly { value: number; endTime?: string }[] {
   if (Array.isArray(entry.values)) {
     return (entry.values as Array<{ value?: number; end_time?: string }>).map((item) => ({
@@ -21,7 +20,6 @@ function valuesOf(entry: RawInsight): readonly { value: number; endTime?: string
   return total?.value === undefined ? [] : [{ value: total.value }];
 }
 
-/** Desgloses de `total_value`, que Meta solo devuelve con `metric_type=total_value`. */
 function breakdownOf(entry: RawInsight): Insight['breakdown'] | undefined {
   const breakdowns = (entry.total_value as { breakdowns?: unknown } | undefined)?.breakdowns;
   if (!Array.isArray(breakdowns) || breakdowns.length === 0) return undefined;
@@ -41,7 +39,6 @@ function breakdownOf(entry: RawInsight): Insight['breakdown'] | undefined {
   return { dimensionKeys, results };
 }
 
-/** Las métricas llegan ya validadas en domain/Insights.ts: aquí solo se eligen los parámetros de cada alcance. */
 export async function getInsights(
   request: GraphRequest,
   account: Account,
@@ -51,11 +48,9 @@ export async function getInsights(
   const metrics = query.metrics ?? (mediaId === undefined ? DEFAULT_ACCOUNT_INSIGHT_METRICS : DEFAULT_MEDIA_INSIGHT_METRICS);
   const params: Record<string, string> = { metric: metrics.join(',') };
   if (mediaId === undefined) {
-    // En la cuenta `period` es obligatorio y los totales del día llevan metric_type.
     params.period = query.period ?? 'day';
     params.metric_type = query.metricType ?? 'total_value';
   } else {
-    // En una pieza Meta responde siempre lifetime; el periodo solo se manda si se pidió.
     if (query.period !== undefined) params.period = query.period;
     if (query.metricType !== undefined) params.metric_type = query.metricType;
   }
